@@ -273,17 +273,24 @@ in many tables.
 
 The diagrams in this guide are **entity-relationship (ER) diagrams**. The  
 symbol at each end of a line tells how many rows of that table can belong to  
-one row on the other side:  
+one row on the other side. The notation is called **Crow's Foot**, because the  
+three-pronged end looks like a bird's foot. Mermaid, the tool that draws the  
+diagrams, writes the symbols slightly differently from the classic notation:  
 
-| symbol | meaning      |  
-|--------|--------------|  
-| `\|\|` | exactly one  |  
-| `o\|`  | zero or one  |  
-| `o{`   | zero or more |  
-| `\|{`  | one or more  |  
+| Crow's Foot symbol | In Mermaid | meaning |  
+|--------------------|------------|---------|  
+| `\|\|` | `\|\|` | one and only one (mandatory 1) |  
+| `o\|` | `o\|` | zero or one (optional 1) |  
+| `\|<` (crow's foot with bar) | `\|{` | one or many (mandatory ≥ 1) |  
+| `o<` (circle + crow's foot) | `o{` | zero or many (optional ≥ 0) |  
+
+The circle always means *minimum 0*; the crow's foot means *maximum many*.  
+The bar (`|`) means *exactly one*, so together with the crow's foot it means  
+*at least one* (mandatory).  
 
 So `genres ||--o{ books` reads: *one genre has zero or more books, and each  
-book belongs to exactly one genre*.  
+book belongs to exactly one genre*. The `||` end sits at `genres` and the  
+`o{` end sits at `books`.  
 
 ## One-to-many  
 
