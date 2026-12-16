@@ -1,46 +1,128 @@
 # Openpyxl
 
-The openpyxl is a Python library to read and write Excel 2010
-xlsx/xlsm/xltx/xltm files.
+Openpyxl is a Python library for reading and writing Excel files  
+(`xlsx`, `xlsm`, `xltx` and `xltm`). With it, a Python script can do what  
+we normally do by hand in Excel: fill in cells, read values, add formulas,  
+format a table, create several sheets or draw a chart.  
 
-# Excel xlsx
+In this chapter we go step by step. Every example is short and creates  
+its own file, so you can run it and open the result in Excel or  
+LibreOffice Calc.
 
-In this article we work with xlsx files. The xlsx is a file extension for an  
-open XML spreadsheet file format used by Microsoft Excel. The xlsm files support  
-macros. The xls format is a proprietary binary format while xlsx is based on  
-Office Open XML format.  
 
-`pip install openpyxl`
+## Why automate Excel?
 
-We install openpyxl with the pip tool.
+Excel is everywhere. Colleagues send data in Excel, managers want  
+reports in Excel. Doing the same thing by hand every week is slow and  
+error-prone. With openpyxl we can, for example:
 
-# Openpyxl create new file
+- generate a weekly sales report with formatting and a chart
+- read values from dozens of files sent by different branches
+- fill in a template (an invoice, a timesheet) with data from a database
+- check a spreadsheet for missing or wrong values
 
-In the first example, we create a new xlsx file with openpyxl.
+> [!NOTE]
+> If you only need to *analyse* data stored in Excel, Pandas is usually  
+> faster to work with: `pd.read_excel` and `df.to_excel`. Pandas actually  
+> uses openpyxl under the hood for `xlsx` files. We reach for openpyxl  
+> directly when we care about the **workbook itself** — exact cells,  
+> formatting, formulas, sheets and charts.
+
+
+## The xlsx format
+
+`xlsx` is the default file format of Microsoft Excel since 2007. It is  
+based on the open *Office Open XML* standard; an `xlsx` file is in fact  
+a zip archive of XML files. The `xlsm` variant can also contain macros.  
+
+The older `xls` format is a closed binary format and openpyxl **cannot**  
+read it. Open such a file in Excel and save it as `xlsx` first.
+
+
+## Installation
+
+```
+pip install openpyxl
+```
+
+
+## Basic terms
+
+Before writing code, let's name the parts of an Excel file. The names  
+are the same in openpyxl.
+
+- **workbook** — the whole file
+- **worksheet** (sheet) — one tab in the workbook
+- **cell** — one box in a sheet, addressed by a column letter and a row  
+  number, for example `A1` or `C7`
+- **active sheet** — the sheet that is selected when the file is opened
+
+Rows are numbered from **1** and columns from **1** (column `A` is 1,  
+`B` is 2 and so on). This is different from Python lists, which start  
+at 0.
+
+
+## Creating a new file
+
+Our first program creates a workbook, writes three values and saves it.
 
 ```python
 from openpyxl import Workbook
-import time
+from datetime import date
 
 book = Workbook()
 sheet = book.active
 
 sheet['A1'] = 56
 sheet['A2'] = 43
+sheet['A3'] = date.today()
 
-now = time.strftime("%x")
-sheet['A3'] = now
-
-book.save("sample.xlsx")
+book.save('sample.xlsx')
 ```
 
-In the example, we create a new xlsx file. We write data into three cells.
+Let's go through it line by line.
+
+```python
+book = Workbook()
+```
+
+We create a new, empty workbook. It lives only in memory for now.
+
+```python
+sheet = book.active
+```
+
+A new workbook always has one sheet. We get it through the `active`  
+attribute.
+
+```python
+sheet['A1'] = 56
+sheet['A2'] = 43
+sheet['A3'] = date.today()
+```
+
+We write values to cells. Openpyxl keeps Python types: numbers are  
+stored as numbers and a `date` becomes a real Excel date, not just text.
+
+```python
+book.save('sample.xlsx')
+```
+
+Finally, we save the workbook to a file. Without `save`, nothing is  
+written to the disk.
+
+> [!WARNING]
+> `save` overwrites an existing file without asking. Also, close the file  
+> in Excel before running the script — on Windows, Excel locks open files  
+> and the script fails with `PermissionError`.
 
 
-# Openpyxl write to a cell
+## Writing to a cell
 
-There are two basic ways to write to a cell: using a key of a worksheet such as
-A1 or D3, or using a row and column notation with the cell method.
+There are two ways to address a cell:
+
+- by its name, like in Excel: `sheet['B2']`
+- by row and column numbers with the `cell` method: `sheet.cell(row=2, column=2)`
 
 ```python
 from openpyxl import Workbook
@@ -50,23 +132,14 @@ sheet = book.active
 
 sheet['A1'] = 1
 sheet.cell(row=2, column=2).value = 2
+sheet.cell(row=3, column=3, value=3)
 
 book.save('write2cell.xlsx')
 ```
 
-In the example, we write two values to two cells.
-
-```python
-sheet['A1'] = 1
-```
-
-Here, we assing a numerical value to the A1 cell.
-
-
-# Openpyxl append values
-
-With the append method, we can append a group of values at the bottom of the
-current sheet.
+All three lines do the same kind of work; the values end up diagonally  
+in `A1`, `B2` and `C3`. The cell name is easier to read, while row and  
+column numbers are handy inside loops, where we compute the position.
 
 ```python
 from openpyxl import Workbook
@@ -74,53 +147,64 @@ from openpyxl import Workbook
 book = Workbook()
 sheet = book.active
 
-rows = (
-    (88, 46, 57),
-    (89, 38, 12),
-    (23, 59, 78),
-    (56, 21, 98),
-    (24, 18, 43),
-    (34, 15, 67)
-)
+# a multiplication table 1..9
+for row in range(1, 10):
+    for col in range(1, 10):
+        sheet.cell(row=row, column=col, value=row * col)
+
+book.save('multiplication.xlsx')
+```
+
+Two short loops fill 81 cells.
+
+
+## Appending rows
+
+Most data is a table — one record per row. The `append` method adds  
+a whole row below the last used row of the sheet.
+
+```python
+from openpyxl import Workbook
+
+book = Workbook()
+sheet = book.active
+
+sheet.append(['Name', 'Math', 'Physics', 'Chemistry'])
+
+rows = [
+    ['Anna', 88, 46, 57],
+    ['Boris', 89, 38, 12],
+    ['Cyril', 23, 59, 78],
+    ['Dana', 56, 21, 98],
+    ['Eva', 24, 18, 43],
+    ['Filip', 34, 15, 67],
+]
 
 for row in rows:
     sheet.append(row)
 
-book.save('appending.xlsx')
+book.save('students.xlsx')
 ```
 
-In the example, we append three columns of data into the current sheet.
+The first `append` writes the header, each following one adds a student.  
+We do not have to track row numbers ourselves.
 
-```python
-rows = (
-    (88, 46, 57),
-    (89, 38, 12),
-    (23, 59, 78),
-    (56, 21, 98),
-    (24, 18, 43),
-    (34, 15, 67)
-)
-```
+![Students table](images/openpyxl-students.png)
 
-The data is stored in a tuple of tuples.
+The data can come from anywhere — a list, a CSV file or a database  
+query. As long as each row is a list or a tuple, `append` accepts it.
 
-```python
-for row in rows:
-    sheet.append(row)
-```
 
-We go through the container row by row and insert the data row with the append method.
+## Reading a cell
 
-# Openpyxl read cell
-
-In the following example, we read the previously written data from the
-sample.xlsx file.
+Reading works the other way round: we load an existing workbook  
+with `load_workbook` and ask for cell values. The following example  
+reads the `sample.xlsx` file created earlier.
 
 ```python
 import openpyxl
 
 book = openpyxl.load_workbook('sample.xlsx')
-
 sheet = book.active
 
 a1 = sheet['A1']
@@ -132,14 +216,150 @@ print(a2.value)
 print(a3.value)
 ```
 
-# Openpyxl read multiple cells
+```
+56
+43
+2026-12-16 00:00:00
+```
 
-We have the following data sheet:
+Note that `sheet['A1']` returns a **cell object**, not the value.  
+The value itself is in the `value` attribute. An empty cell has the  
+value `None`.  
+
+The date is read back as a Python `datetime` object. The exact  
+date in the output depends on when you created the file.
 
 
-# Openpyxl iterate by rows
+## Reading a range of cells
 
-The iter_rows function return cells from the worksheet as rows.
+Like in Excel, we can select a rectangle of cells with a range such as  
+`A1:D3`. We get back rows, and each row holds its cells.
+
+```python
+import openpyxl
+
+book = openpyxl.load_workbook('students.xlsx')
+sheet = book.active
+
+for row in sheet['A1:D3']:
+    for cell in row:
+        print(cell.value, end=' ')
+    print()
+```
+
+```
+Name Math Physics Chemistry 
+Anna 88 46 57 
+Boris 89 38 12 
+```
+
+Whole columns and rows work too: `sheet['B']` is column B and  
+`sheet[2]` is the second row.
+
+```python
+import openpyxl
+
+book = openpyxl.load_workbook('students.xlsx')
+sheet = book.active
+
+for cell in sheet['A']:
+    print(cell.value)
+```
+
+```
+Name
+Anna
+Boris
+Cyril
+Dana
+Eva
+Filip
+```
+
+
+## Iterating over rows
+
+For larger tables, the `iter_rows` method is the usual tool. Its handy  
+parameter `values_only=True` gives us plain values instead of cell  
+objects, so we do not have to write `.value` everywhere.
+
+```python
+import openpyxl
+
+book = openpyxl.load_workbook('students.xlsx')
+sheet = book.active
+
+for row in sheet.iter_rows(min_row=2, values_only=True):
+    print(row)
+```
+
+```
+('Anna', 88, 46, 57)
+('Boris', 89, 38, 12)
+('Cyril', 23, 59, 78)
+('Dana', 56, 21, 98)
+('Eva', 24, 18, 43)
+('Filip', 34, 15, 67)
+```
+
+`min_row=2` skips the header. Each row comes as a tuple, so we can  
+unpack it into named variables and do something useful:
+
+```python
+import openpyxl
+
+book = openpyxl.load_workbook('students.xlsx')
+sheet = book.active
+
+for name, math, physics, chemistry in sheet.iter_rows(min_row=2, values_only=True):
+    average = (math + physics + chemistry) / 3
+    print(f'{name:6} {average:5.1f}')
+```
+
+```
+Anna    63.7
+Boris   46.3
+Cyril   53.3
+Dana    58.3
+Eva     28.3
+Filip   38.7
+```
+
+Besides `min_row`, the method also accepts `max_row`, `min_col` and  
+`max_col` to read only part of the sheet.
+
+
+## Iterating over columns
+
+The `iter_cols` method walks the sheet column by column. This is  
+convenient when each column is one variable, like a school subject.
+
+```python
+import openpyxl
+import statistics
+
+book = openpyxl.load_workbook('students.xlsx')
+sheet = book.active
+
+for column in sheet.iter_cols(min_col=2, values_only=True):
+    subject = column[0]
+    scores = column[1:]
+    print(f'{subject:10} average: {statistics.mean(scores):.1f}')
+```
+
+```
+Math       average: 52.3
+Physics    average: 32.8
+Chemistry  average: 59.2
+```
+
+The first value of each column is the header, the rest are the scores.
+
+
+## Formulas
+
+A cell can hold an Excel formula. We write it as a string that starts  
+with `=`, exactly as we would type it into Excel.
 
 ```python
 from openpyxl import Workbook
@@ -147,130 +367,175 @@ from openpyxl import Workbook
 book = Workbook()
 sheet = book.active
 
-rows = (
-    (88, 46, 57),
-    (89, 38, 12),
-    (23, 59, 78),
-    (56, 21, 98),
-    (24, 18, 43),
-    (34, 15, 67)
-)
+sheet.append(['Item', 'Price', 'Quantity', 'Total'])
 
-for row in rows:
-    sheet.append(row)
+items = [
+    ['Pen', 1.20, 10],
+    ['Notebook', 2.50, 4],
+    ['Folder', 0.80, 25],
+    ['Stapler', 6.90, 1],
+]
 
-for row in sheet.iter_rows(min_row=1, min_col=1, max_row=6, max_col=3):
-    for cell in row:
-        print(cell.value, end=" ")
-    print()
+for item in items:
+    sheet.append(item)
 
-book.save('iterbyrows.xlsx')
+# a formula in every row: price * quantity
+for row in range(2, 6):
+    sheet[f'D{row}'] = f'=B{row}*C{row}'
+
+sheet['C6'] = 'Sum'
+sheet['D6'] = '=SUM(D2:D5)'
+
+book.save('formulas.xlsx')
 ```
 
-# Openpyxl iterate by columns
+Openpyxl only **stores** the formula; it does not calculate it. The result  
+is computed by Excel or LibreOffice when the file is opened.
 
-The iter_cols function returns cells from the worksheet as columns.
+This has one consequence when reading. By default, `load_workbook`  
+returns the formula text. With `data_only=True`, it returns the value  
+that was calculated the last time the file was **saved in Excel**.
 
 ```python
+import openpyxl
+
+book = openpyxl.load_workbook('formulas.xlsx')
+print(book.active['D6'].value)
+
+book = openpyxl.load_workbook('formulas.xlsx', data_only=True)
+print(book.active['D6'].value)
+```
+
+```
+=SUM(D2:D5)
+None
+```
+
+We get `None` because our file was created by Python and no spreadsheet  
+application has calculated it yet. Open it in Excel, save it, and run  
+the script again — now you get `48.9`.
+
+
+## Styling cells
+
+A plain table works, but a report should look good. Openpyxl can set  
+fonts, colours, alignment, column widths and number formats. Let's  
+improve the shopping list from the previous section.
+
+```python
+from openpyxl import Workbook
+from openpyxl.styles import Font, PatternFill, Alignment
+
+book = Workbook()
+sheet = book.active
+sheet.title = 'Order'
+
+sheet.append(['Item', 'Price', 'Quantity', 'Total'])
+
+items = [
+    ['Pen', 1.20, 10],
+    ['Notebook', 2.50, 4],
+    ['Folder', 0.80, 25],
+    ['Stapler', 6.90, 1],
+]
+
+for item in items:
+    sheet.append(item)
+
+for row in range(2, 6):
+    sheet[f'D{row}'] = f'=B{row}*C{row}'
+
+sheet['C6'] = 'Sum'
+sheet['D6'] = '=SUM(D2:D5)'
+
+# header: bold white text on a blue background, centered
+for cell in sheet[1]:
+    cell.font = Font(bold=True, color='FFFFFF')
+    cell.fill = PatternFill('solid', fgColor='4472C4')
+    cell.alignment = Alignment(horizontal='center')
+
+# money columns with two decimal places and the euro sign
+for row in range(2, 7):
+    sheet[f'B{row}'].number_format = '#,##0.00 €'
+    sheet[f'D{row}'].number_format = '#,##0.00 €'
+
+# the sum row in bold
+sheet['C6'].font = Font(bold=True)
+sheet['D6'].font = Font(bold=True)
+
+# wider columns
+sheet.column_dimensions['A'].width = 14
+sheet.column_dimensions['B'].width = 12
+sheet.column_dimensions['D'].width = 12
+
+book.save('order.xlsx')
+```
+
+The styles live in the `openpyxl.styles` module:
+
+- `Font` — bold, italic, size, colour
+- `PatternFill` — background colour; colours are given in hex,  
+  like in HTML (`4472C4` is a shade of blue)
+- `Alignment` — horizontal and vertical alignment, text wrapping
+- `number_format` — how a number is displayed; the stored value stays  
+  the same
+
+![Styled order with formulas](images/openpyxl-order.png)
+
+
+## Statistics from a sheet
+
+A common task: a sheet full of numbers, and we want a quick summary.  
+First, let's create such a file — 25 rows and 10 columns of random  
+numbers.
+
+```python
+import random
 from openpyxl import Workbook
 
 book = Workbook()
 sheet = book.active
 
-rows = (
-    (88, 46, 57),
-    (89, 38, 12),
-    (23, 59, 78),
-    (56, 21, 98),
-    (24, 18, 43),
-    (34, 15, 67)
-)
+for _ in range(25):
+    sheet.append([random.randint(1, 100) for _ in range(10)])
 
-for row in rows:
-    sheet.append(row)
-
-for row in sheet.iter_cols(min_row=1, min_col=1, max_row=6, max_col=3):
-    for cell in row:
-        print(cell.value, end=" ")
-    print()
-
-book.save('iterbycols.xlsx')
+book.save('numbers.xlsx')
 ```
 
-# Statistics
-
-For the next example, we need to create a xlsx file containing numbers. For
-instance, we have created 25 rows of numbers in 10 columns with the RANDBETWEEN
-function.
+Now we read all values into one list and use the `statistics` module  
+from the standard library.
 
 ```python
 import openpyxl
 import statistics as stats
 
-book = openpyxl.load_workbook('numbers.xlsx', data_only=True)
-
+book = openpyxl.load_workbook('numbers.xlsx')
 sheet = book.active
-
-rows = sheet.rows
 
 values = []
 
-for row in rows:
-    for cell in row:
-        values.append(cell.value)
+for row in sheet.iter_rows(values_only=True):
+    values.extend(row)
 
-print("Number of values: {0}".format(len(values)))
-print("Sum of values: {0}".format(sum(values)))
-print("Minimum value: {0}".format(min(values)))
-print("Maximum value: {0}".format(max(values)))
-print("Mean: {0}".format(stats.mean(values)))
-print("Median: {0}".format(stats.median(values)))
-print("Standard deviation: {0}".format(stats.stdev(values)))
-print("Variance: {0}".format(stats.variance(values)))
+print(f'Number of values: {len(values)}')
+print(f'Sum of values: {sum(values)}')
+print(f'Minimum value: {min(values)}')
+print(f'Maximum value: {max(values)}')
+print(f'Mean: {stats.mean(values)}')
+print(f'Median: {stats.median(values)}')
+print(f'Standard deviation: {stats.stdev(values):.2f}')
+print(f'Variance: {stats.variance(values):.2f}')
 ```
 
-# Openpyxl filter & sort data
-
-A sheet has an auto_filter attribute, which allows to set filtering and sorting
-conditions.
-
-Note that Openpyxl sets the conditions but we must apply them inside the
-Spreadsheet application.
-
-```python
-from openpyxl import Workbook
-
-wb = Workbook()
-sheet = wb.active
-
-data = [
-    ['Item', 'Colour'],
-    ['pen', 'brown'],
-    ['book', 'black'],
-    ['plate', 'white'],
-    ['chair', 'brown'],
-    ['coin', 'gold'],
-    ['bed', 'brown'],
-    ['notebook', 'white'],
-]
-
-for r in data:
-    sheet.append(r)
-
-sheet.auto_filter.ref = 'A1:B8'
-sheet.auto_filter.add_filter_column(1, ['brown', 'white'])
-sheet.auto_filter.add_sort_condition('B2:B8')
-
-wb.save('filtered.xlsx')
-```
-
-In the example, we create a sheet with items and their colours. We set a filter
-and a sort condition.
+The numbers are random, so your output will differ. The `extend`  
+method adds all values of a row to the list at once.
 
 
-# Openpyxl dimensions
+## Which cells contain data?
 
-To get those cells that actually contain data, we can use dimensions.
+Before reading a sheet we often do not know how big it is. The sheet  
+can tell us: `dimensions` gives the range of used cells, and `max_row`  
+and `max_column` give the last used row and column.
 
 ```python
 from openpyxl import Workbook
@@ -287,17 +552,17 @@ rows = [
     (23, 59),
     (56, 21),
     (24, 18),
-    (34, 15)
+    (34, 15),
 ]
 
 for row in rows:
     sheet.append(row)
 
 print(sheet.dimensions)
-print("Minimum row: {0}".format(sheet.min_row))
-print("Maximum row: {0}".format(sheet.max_row))
-print("Minimum column: {0}".format(sheet.min_column))
-print("Maximum column: {0}".format(sheet.max_column))
+print('Minimum row:', sheet.min_row)
+print('Maximum row:', sheet.max_row)
+print('Minimum column:', sheet.min_column)
+print('Maximum column:', sheet.max_column)
 
 for c1, c2 in sheet[sheet.dimensions]:
     print(c1.value, c2.value)
@@ -305,115 +570,260 @@ for c1, c2 in sheet[sheet.dimensions]:
 book.save('dimensions.xlsx')
 ```
 
-
-# Sheets
-
-Let's have a workbook with these three sheets.
-
-```python
-import openpyxl
-
-book = openpyxl.load_workbook('sheets.xlsx')
-
-print(book.get_sheet_names())
-
-active_sheet = book.active
-print(type(active_sheet))
-
-sheet = book.get_sheet_by_name("March")
-print(sheet.title)
+```
+A3:B9
+Minimum row: 3
+Maximum row: 9
+Minimum column: 1
+Maximum column: 2
+39 19
+88 46
+89 38
+23 59
+56 21
+24 18
+34 15
 ```
 
-The program works with Excel sheets.
+The data starts in row 3, because that is the first cell we wrote to.  
+`append` then continued below the last used row.
 
-```python
-print(book.get_sheet_names())
-```
 
-The get_sheet_names method returns the names of available sheets in a workbook.
+## Working with sheets
 
-```python
-active_sheet = book.active
-print(type(active_sheet))
-```
-
-We get the active sheet and print its type to the terminal.
-
-```python
-sheet = book.get_sheet_by_name("March")
-```
-
-We get a reference to a sheet with the get_sheet_by_name method.
-
-```python
-print(sheet.title)
-```
-
-Update:  
-
-```python
-import openpyxl
-
-book = openpyxl.load_workbook('sheets.xlsx')
-
-# print(book.get_sheet_names())
-print(book.sheetnames)
-
-active_sheet = book.active
-# print(type(active_sheet))
-
-# sheet = book.sheetnames("March")
-# sheet = book.get_sheet_by_name("March")
-sheet = book["March"]
-print(sheet.title)
-```
-
-# Openpyxl Charts
-
-The openpyxl library supports creation of various charts, including bar charts,
-line charts, area charts, bubble charts, scatter charts, and pie charts.
-
-According to the documentation, openpyxl supports chart creation within a worksheet only. Charts in existing workbooks will be lost.
+A workbook can have many sheets. Let's create a workbook with one sheet  
+per month.
 
 ```python
 from openpyxl import Workbook
-from openpyxl.chart import (
-    Reference,
-    Series,
-    BarChart
-)
+
+book = Workbook()
+
+sheet = book.active
+sheet.title = 'January'
+
+book.create_sheet('February')
+book.create_sheet('March')
+
+book['March']['A1'] = 'Sales in March'
+
+book.save('sheets.xlsx')
+```
+
+- `title` renames a sheet
+- `create_sheet` adds a new sheet at the end
+- `book['March']` gets a sheet by its name
+
+Now let's read the file and look at its sheets.
+
+```python
+import openpyxl
+
+book = openpyxl.load_workbook('sheets.xlsx')
+
+print(book.sheetnames)
+
+sheet = book['March']
+print(sheet.title)
+print(sheet['A1'].value)
+
+for sheet in book:
+    print(sheet.title, sheet.max_row)
+```
+
+```
+['January', 'February', 'March']
+March
+Sales in March
+January 1
+February 1
+March 1
+```
+
+The `sheetnames` attribute is a list of sheet names. Looping over the  
+workbook goes through all of its sheets — useful when every sheet has  
+the same layout, like one per month.
+
+> [!NOTE]
+> Older tutorials use `get_sheet_names()` and `get_sheet_by_name()`.  
+> These methods are deprecated — they still work but print a warning  
+> and may disappear in a future version. Use `sheetnames` and  
+> `book['name']` instead.
+
+
+## Filtering and sorting
+
+A sheet has an `auto_filter` attribute, which adds the filter buttons to  
+the header row, the same as *Data → Filter* in Excel.
+
+```python
+from openpyxl import Workbook
+
+book = Workbook()
+sheet = book.active
+
+data = [
+    ['Item', 'Colour'],
+    ['pen', 'brown'],
+    ['book', 'black'],
+    ['plate', 'white'],
+    ['chair', 'brown'],
+    ['coin', 'gold'],
+    ['bed', 'brown'],
+    ['notebook', 'white'],
+]
+
+for row in data:
+    sheet.append(row)
+
+sheet.auto_filter.ref = 'A1:B8'
+sheet.auto_filter.add_filter_column(1, ['brown', 'white'])
+sheet.auto_filter.add_sort_condition('B2:B8')
+
+book.save('filtered.xlsx')
+```
+
+- `ref` sets the range with the filter buttons
+- `add_filter_column(1, ...)` keeps only brown and white items in the  
+  second column (columns are counted from 0 here)
+- `add_sort_condition` sorts by colour
+
+Openpyxl only **saves the conditions**, it does not hide or reorder any  
+rows itself. The spreadsheet application applies them; in Excel, you may  
+need to click *Data → Reapply*.
+
+If you need the filtered data in Python, filter it in Python:
+
+```python
+import openpyxl
+
+book = openpyxl.load_workbook('filtered.xlsx')
+sheet = book.active
+
+for item, colour in sheet.iter_rows(min_row=2, values_only=True):
+    if colour in ('brown', 'white'):
+        print(item, colour)
+```
+
+
+## Charts
+
+Openpyxl can create native Excel charts: bar, line, area, pie, scatter,  
+bubble and others. The chart stays linked to the cells — change a number  
+in Excel and the chart updates.  
+
+Creating a chart takes three steps:
+
+1. write the data to the sheet
+2. tell the chart where the data and the labels are, using `Reference`
+3. place the chart on the sheet with `add_chart`
+
+```python
+from openpyxl import Workbook
+from openpyxl.chart import BarChart, Reference
 
 book = Workbook()
 sheet = book.active
 
 rows = [
-    ("USA", 46),
-    ("China", 38),
-    ("UK", 29),
-    ("Russia", 22),
-    ("South Korea", 13),
-    ("Germany", 11)
+    ['Month', 'Sales'],
+    ['January', 1200],
+    ['February', 1450],
+    ['March', 1100],
+    ['April', 1800],
+    ['May', 2100],
+    ['June', 1950],
 ]
 
 for row in rows:
     sheet.append(row)
 
-data = Reference(sheet, min_col=2, min_row=1, max_col=2, max_row=6)
-categs = Reference(sheet, min_col=1, min_row=1, max_row=6)
+# the numbers, including the header in B1 (used as the series name)
+data = Reference(sheet, min_col=2, min_row=1, max_row=7)
+
+# the labels below the bars
+months = Reference(sheet, min_col=1, min_row=2, max_row=7)
 
 chart = BarChart()
-chart.add_data(data=data)
-chart.set_categories(categs)
-
+chart.title = 'Sales in the first half of the year'
+chart.y_axis.title = 'Sales (€)'
+chart.x_axis.title = 'Month'
 chart.legend = None
-chart.y_axis.majorGridlines = None
-chart.varyColors = True
-chart.title = "Olympic Gold medals in London"
 
-sheet.add_chart(chart, "A8")
+chart.add_data(data, titles_from_data=True)
+chart.set_categories(months)
 
-book.save("bar_chart.xlsx")
+sheet.add_chart(chart, 'D2')
+
+book.save('bar_chart.xlsx')
 ```
 
-In the example, we create a bar chart to show the number of Olympic gold medals
-per country in London 2012.
+A `Reference` describes a block of cells by its first and last row and  
+column. With `titles_from_data=True`, the first cell of the data  
+(`B1`, *Sales*) becomes the name of the series instead of a value.  
+The chart's top-left corner is placed at cell `D2`.
+
+![Bar chart](images/openpyxl-bar-chart.png)
+
+To get a different chart type, import and use `LineChart` or `PieChart`  
+instead of `BarChart`; the rest of the code stays the same.
+
+> [!WARNING]
+> Openpyxl does not understand every feature of Excel. When we load and  
+> save an existing file, some content — for example shapes, form  
+> controls or macros in `xlsx` files — can be lost. Work on a copy  
+> of important files.
+
+
+## Openpyxl and Pandas
+
+In data analysis, the two libraries work well together. Pandas does the  
+calculations, openpyxl (used by Pandas behind the scenes) writes the  
+file, and then we can open the file with openpyxl and polish it.
+
+```python
+import pandas as pd
+import openpyxl
+from openpyxl.styles import Font
+
+df = pd.read_excel('students.xlsx')
+df['Average'] = df[['Math', 'Physics', 'Chemistry']].mean(axis=1).round(1)
+
+print(df)
+
+df.to_excel('students_report.xlsx', index=False)
+
+# polish the result with openpyxl
+book = openpyxl.load_workbook('students_report.xlsx')
+sheet = book.active
+
+for cell in sheet[1]:
+    cell.font = Font(bold=True)
+
+book.save('students_report.xlsx')
+```
+
+```
+    Name  Math  Physics  Chemistry  Average
+0   Anna    88       46         57     63.7
+1  Boris    89       38         12     46.3
+2  Cyril    23       59         78     53.3
+3   Dana    56       21         98     58.3
+4    Eva    24       18         43     28.3
+5  Filip    34       15         67     38.7
+```
+
+
+## Summary
+
+- `Workbook()` creates a new file, `load_workbook()` opens an existing one,  
+  `save()` writes it to disk
+- cells are addressed as `sheet['B2']` or `sheet.cell(row=2, column=2)`;  
+  rows and columns start at 1
+- `append` adds a whole row at the bottom of the sheet
+- `iter_rows(values_only=True)` is the easiest way to read a table
+- formulas are strings starting with `=`; openpyxl stores them but does  
+  not calculate them
+- the `openpyxl.styles` module formats fonts, colours and numbers
+- `create_sheet`, `sheetnames` and `book['name']` work with sheets
+- `Reference` and `add_chart` create native Excel charts
