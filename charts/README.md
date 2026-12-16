@@ -1,210 +1,148 @@
-# Charts 
+# Charts
 
-Matplotlib is a Python library for creating charts. Matplotlib can be used  
-in Python scripts, the Python and IPython shell, the Jupyter notebook,  
-web application servers, and for GUI toolkits.  
+A chart turns numbers into a picture. Pictures are much easier to read than long
+tables of numbers: you can see a trend, compare groups, or spot an unusual value
+at a glance.
 
-`pip install matplotlib`
+This folder is a beginner-friendly guide to creating charts in Python. Most
+examples use **Matplotlib**, which is the standard plotting library in Python.
+We also show **Plotly** for interactive charts and **finplot** for financial
+candlestick charts.
 
+Every example is small, standalone, and explained step by step. You can copy one
+code block, run it, and then change it to see what happens.
 
-For candlestick charts, we can use `finplot`.
+## Install
 
-`pip install finplot`
+Create a virtual environment first (recommended), then install the libraries
+used in this folder:
 
-## Set limits of axes 
-
-```python
-#!/usr/bin/python
-
-import matplotlib.pyplot as plt
-import numpy as np
-
-x = np.linspace(0, 10, 1000)
-
-plt.xlim(-1, 11)
-plt.ylim(-1.5, 1.5);
-plt.plot(x, np.sin(x))
-
-plt.savefig('limits.png')
+```bash
+pip install matplotlib numpy pandas plotly requests
 ```
 
-## Predefined styles
+For the financial examples (`finplot.md` and the candlestick example in
+`plotly.md`):
 
-```python
-#!/usr/bin/python
-
-import numpy as np
-import matplotlib.pyplot as plt
-
-t = np.arange(0.0, 3.0, 0.01)
-s = np.sin(2.5 * np.pi * t)
-
-# plt.style.use('dark_background')
-# plt.style.use('ggplot')
-plt.style.use('fivethirtyeight')
-
-plt.plot(t, s)
-# print(plt.rcParams['axes.prop_cycle'])
-
-plt.xlabel('time (s)')
-plt.ylabel('voltage (mV)')
-
-plt.title('Sine Wave')
-plt.tight_layout()
-plt.savefig('style1.png')
+```bash
+pip install finplot yfinance
 ```
 
-## Legend 
+> **Note:** `finplot` opens a normal desktop window. On some systems it needs a
+> Qt library as well, for example `pip install PyQt5`.
 
-Displaying legend with expressions.  
+## How to run the examples
 
-```python
-#!/usr/bin/python
+Run the examples **from the project root** (the folder that contains `charts/`
+and `data/`). For example:
 
-import matplotlib.pyplot as plt
-import numpy as np
-
-x = np.linspace(-5, 5, 50)
-y1 = 2**x + 1
-y2 = 2*x + 5
-
-plt.plot(x, y1, label=r'$x^{2} + 1$')
-plt.plot(x, y2, label=r'2x + 5')
-
-plt.title('Lines with legend')
-plt.legend(title='Lines')
-plt.savefig('legends.png')
+```bash
+python my_example.py
 ```
 
----
+The examples that read data use paths like `data/products.csv`, so the path
+works from the project root.
+
+Most Matplotlib examples finish with:
 
 ```python
-import matplotlib.pyplot as plt
-import numpy as np
-
-t1 = np.arange(0.0, 2.0, 0.1)
-t2 = np.arange(0.0, 2.0, 0.01)
-
-fig, ax = plt.subplots()
-
-# note that plot returns a list of lines.  The "l1, = plot" usage
-# extracts the first element of the list into l1 using tuple
-# unpacking.  So l1 is a Line2D instance, not a sequence of lines
-l1, = ax.plot(t1, np.exp(t1))
-l2, = ax.plot(t2, np.sin(2 * np.pi * t2))
-
-print(l1)
-print(l2)
-
-ax.legend((l1, l2), ('value 1', 'value 2'), loc='upper right', shadow=True)
-ax.set_xlabel('x values')
-ax.set_ylabel('y values')
-ax.set_title('Legends')
+fig.savefig('my_chart.png', bbox_inches='tight')
 plt.show()
 ```
 
-## Markers
+- `fig.savefig(...)` saves the chart as a PNG image you can open later.
+- `bbox_inches='tight'` makes sure labels are not cut off at the edges.
+- `plt.show()` opens a preview window. It is optional; if you only need the
+  saved file, you can leave it out.
+
+## What is in this folder?
+
+| File | What it teaches |
+|---|---|
+| [linechart.md](linechart.md) | Line charts: trends over time, styles, legends, dates, areas, annotations |
+| [barchart.md](barchart.md) | Bar charts: vertical, horizontal, stacked, grouped, error bars |
+| [piechart.md](piechart.md) | Pie charts: parts of a whole, percentages, exploded slices, donut charts |
+| [scatterchart.md](scatterchart.md) | Scatter charts: relationships between two numbers, marker size, color |
+| [histogram.md](histogram.md) | Histograms, box plots, and violin plots: how data is distributed |
+| [heatmap.md](heatmap.md) | Heatmaps and correlation matrices |
+| [pandas_plotting.md](pandas_plotting.md) | Quick charts directly from a Pandas DataFrame |
+| [subplots.md](subplots.md) | Several charts in one figure, polar plots, twin axes, GridSpec |
+| [plotly.md](plotly.md) | Interactive charts with Plotly: line, bar, pie, treemap, scatter, histogram, box, heatmap, candlestick |
+| [finplot.md](finplot.md) | Financial candlestick charts with finplot: themes, grid, volume, moving average |
+
+## Your first chart
+
+Let us draw a simple line chart in a few small steps.
 
 ```python
 import matplotlib.pyplot as plt
-import numpy as np
 
-# Fixing random state for reproducibility
-# np.random.seed(19680801)
+# 1. Prepare the data: two lists of numbers
+months = [1, 2, 3, 4, 5]
+sales = [120, 150, 170, 160, 210]
 
-fig, ax = plt.subplots()
-ax.plot(np.random.rand(20), '-o', ms=16, lw=2, alpha=0.7, mfc='orange')
-ax.grid()
+# 2. Create a figure and an axes (the drawing area)
+fig, ax = plt.subplots(figsize=(7, 4))
 
+# 3. Draw the line
+ax.plot(months, sales, marker='o')
+
+# 4. Add labels and a title so people understand the chart
+ax.set_title('Monthly sales')
+ax.set_xlabel('Month')
+ax.set_ylabel('Sales ($)')
+ax.grid(True)
+
+# 5. Arrange the layout, save, and show
+fig.tight_layout()
+fig.savefig('first_chart.png', bbox_inches='tight')
 plt.show()
 ```
 
-## Histogram
+What is happening here?
 
-```python
-#!/usr/bin/python
+1. `months` and `sales` are ordinary Python lists. Matplotlib accepts lists,
+   NumPy arrays, or Pandas columns.
+2. `plt.subplots()` creates two objects:
+   - `fig` (the figure) is the whole canvas or window.
+   - `ax` (the axes) is the chart inside the canvas where the data is drawn.
+3. `ax.plot(...)` draws a line through the points. `marker='o'` adds a small
+   circle at every data point.
+4. `set_title`, `set_xlabel`, and `set_ylabel` add text. `ax.grid(True)` adds
+   light grid lines, which make values easier to read.
+5. `fig.tight_layout()` adjusts spacing so labels do not overlap. Then we save
+   the image and show it.
 
-import numpy as np
-import matplotlib.pyplot as plt
+> **Tip:** You will see two common styles in Matplotlib: `plt.plot(...)` (short
+> and quick) and `ax.plot(...)` (the object-oriented style used here). The
+> `fig, ax` style is a bit longer, but it is clearer when a figure has several
+> charts or you need more control.
 
-mu, sigma = 100, 15
-x = mu + sigma * np.random.randn(10000)
+## Which chart should I use?
 
-n, bins, patches = plt.hist(x, 50, density=True, facecolor='#280098', alpha=0.75)
+| I want to show... | Good chart | Example file |
+|---|---|---|
+| How a value changes over time | Line chart | `linechart.md` |
+| Compare values for different categories | Bar chart | `barchart.md` |
+| Parts of one whole (few categories) | Pie or donut chart | `piechart.md` |
+| Relationship between two numbers | Scatter chart | `scatterchart.md` |
+| How values are distributed | Histogram or box plot | `histogram.md` |
+| Values in a table/matrix | Heatmap | `heatmap.md` |
+| Several related charts side by side | Subplots | `subplots.md` |
 
-plt.xlabel('IQ')
-plt.ylabel('Probability')
-plt.title('Distribution of IQ')
+## Good habits for beginners
 
-plt.text(60, .025, r'$\mu=100,\ \sigma=15$')
-
-plt.axis([40, 160, 0, 0.03])
-
-plt.savefig('histogram.png')
-```
-
-## Polar projection
-
-A `projection` refers to the method by which we transform the representation of data points from a  
-certain coordinate system to another.  
-
-A polar projection maps data that is defined in terms of radius and angle (polar coordinates) onto  
-a two-dimensional plane. This is particularly useful for visualizing data that has a clear  
-relationship with a central point or exhibits radial symmetry.  
-
-A few examples:
-
-1. **Cyclical Data**: Data that repeats in cycles, such as hours in a day, days in a week, or seasons in  
-   a year, can be effectively represented using polar projection. For instance, temperature or weather  
-   patterns over a year can be plotted on a polar graph to show cyclical trends.  
-
-4. **Directional Data**: Data that involves directions or angles, such as wind direction and speed, can be  
-   displayed using polar projection. This is often used in meteorology.  
-
-6. **Radial Symmetry Data**: Data that exhibits radial symmetry, meaning it has properties that are  
-   invariant under rotation about a central point, can be well-represented using polar projection.  
-   Examples include patterns in flowers or snowflakes.  
-
-9. **Acoustic Fields**: In acoustics, polar plots are often used to display the directional response of  
-   a microphone or speaker.  
-
-11. **Antenna Radiation Patterns**: In telecommunications, polar plots are used to represent antenna  
-   radiation patterns, showing the directionality of the antenna's performance.  
-
-Wind and its direction for a specific timestamp:  
- 
-```python
-import matplotlib.pyplot as plt
-import numpy as np
-
-# Let's assume these are your weather data points
-directions = np.array([0, 45, 90, 135, 180, 225, 270, 315])  # wind directions in degrees
-speeds = np.array([5, 10, 15, 20, 25, 20, 15, 10])  # wind speeds
-
-# Convert degrees to radians
-directions_rad = np.deg2rad(directions)
-
-# Create a polar plot
-plt.figure(figsize=(6,6))
-ax = plt.subplot(111, polar=True)
-ax.plot(directions_rad, speeds, 'o-', linewidth=2)
-
-# Set the direction of the zero angle to North
-ax.set_theta_zero_location('N')
-
-# Set the clockwise direction
-ax.set_theta_direction(-1)
-
-# Set labels and title
-ax.set_xlabel('Wind Speed')
-ax.set_title('Wind Speed vs Direction')
-
-plt.show()
-```
-
-
-
-
-
-
-
+- **Give each output file a unique name.** If two examples both save
+  `chart.png`, the second one silently overwrites the first.
+- **Use a fixed random seed** when you generate random numbers:
+  `np.random.seed(42)`. Then you get the same chart every time you run the code.
+- **Always add a title and axis labels.** A chart without labels is hard to
+  understand a week later.
+- **Keep one idea per chart.** If a chart needs five colors and three legends,
+  it is usually better to split it into subplots.
+- **Make small changes.** Run the example first, then change one value (a color,
+  a title, a number) and run it again. That is the fastest way to learn.
+- **Do not use a pie chart for many slices.** A bar chart is usually easier to
+  read when there are more than 5 or 6 categories.
+- **Do not trust a chart blindly.** Check that axis limits, units, and labels
+  say what the numbers really mean.
