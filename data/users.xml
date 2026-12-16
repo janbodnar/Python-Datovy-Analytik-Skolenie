@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<users>
+  <user>
+    <id>1</id>
+    <first_name>Robert</first_name>
+    <last_name>Brown</last_name>
+    <occupation>programmer</occupation>
+    <salary>5200</salary>
+  </user>
+  <user>
+    <id>2</id>
+    <first_name>Pamela</first_name>
+    <last_name>Kyle</last_name>
+    <occupation>writer</occupation>
+    <salary>4100</salary>
+  </user>
+  <user>
+    <id>3</id>
+    <first_name>Lucy</first_name>
+    <last_name>Smith</last_name>
+    <occupation>teacher</occupation>
+    <salary>3900</salary>
+  </user>
+  <user>
+    <id>4</id>
+    <first_name>John</first_name>
+    <last_name>Doe</last_name>
+    <occupation>doctor</occupation>
+    <salary>6100</salary>
+  </user>
+  <user>
+    <id>5</id>
+    <first_name>Alice</first_name>
+    <last_name>Johnson</last_name>
+    <occupation>engineer</occupation>
+    <salary>5500</salary>
+  </user>
+</users>

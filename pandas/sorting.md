@@ -1,116 +1,182 @@
-# Sorting 
+# Sorting  
 
-Sorting in Pandas is the process of arranging data in a DataFrame in a specific order,  
-either ascending or descending, based on the values in one or more columns or the index.  
-This operation is useful for organizing and analyzing data efficiently.  
+Sorting means arranging rows in a chosen order: for example from the cheapest  
+product to the most expensive one, or alphabetically by category.  
 
-## Basic Functions for Sorting in Pandas
+Pandas has two main sorting methods:  
 
-1. *`sort_values()`*:
-   - *Description*: Sorts the DataFrame by the values of one or more columns.
-   - *Parameters*:
-     - *`by`*: Column(s) to sort by.
-     - *`ascending`*: Whether to sort ascending (True, default) or descending (False).
-     - *`inplace`*: Whether to modify the DataFrame in place.
-   - *Example*: `df.sort_values(by='column_name')`
+- `sort_values()` sorts rows by the values in one or more columns.  
+- `sort_index()` sorts rows by their index labels.  
 
-2. *`sort_index()`*:
-   - *Description*: Sorts the DataFrame by its index.
-   - *Parameters*:
-     - *`axis`*: Axis to sort along (0 or 'index' for rows, 1 or 'columns' for columns).
-     - *`ascending`*: Whether to sort ascending (True, default) or descending (False).
-     - *`inplace`*: Whether to modify the DataFrame in place.
-   - *Example*: `df.sort_index()`
+Both methods return a new DataFrame by default, so the original DataFrame stays  
+unchanged unless you assign the result back.  
 
+## Sort by a single column  
 
-```python
-import pandas as pd
+The `by` parameter names the column to sort by. By default the order is  
+ascending (smallest value first).  
 
-# Sample DataFrame
-data = {
-    'id': [1, 2, 3, 4, 5],
-    'product_name': ['Chai', 'Chang', 'Aniseed Syrup', 'Chef Anton\'s Cajun Seasoning', 'Chef Anton\'s Gumbo Mix'],
-    'unit_price': [18.0, 19.0, 10.0, 22.0, 21.35],
-    'units_in_stock': [39, 17, 13, 53, 0]
-}
-df = pd.DataFrame(data)
+```python  
+import pandas as pd  
 
-# Sorting by column 'unit_price'
-sorted_by_value = df.sort_values(by='unit_price')
-```
+df = pd.read_csv('data/products.csv')  
 
-## Sort by single column
+# Cheapest products first  
+sorted_df = df.sort_values(by='unit_price')  
 
-```python
-import pandas as pd
+print(sorted_df[['product_name', 'unit_price']].head(10).to_string(index=False))  
+```  
 
-df = pd.read_csv('products.csv')
+Hints:  
 
-# Sort by 'unit_price'
-sorted_df = df.sort_values(by='unit_price')
-print(sorted_df)
-```
+- `sort_values(by='unit_price')` sorts from small to large.  
+- `.head(10)` shows the first 10 sorted rows. The sorted rows are still in the  
+  DataFrame, we are just printing the top 10.  
+- The original DataFrame is not changed; `sorted_df` is a new DataFrame.  
 
+## Sort in descending order  
 
-## Sort in desceding order
+Set `ascending=False` to sort from largest to smallest.  
 
-```python
-import pandas as pd
+```python  
+import pandas as pd  
 
-df = pd.read_csv('products.csv')
+df = pd.read_csv('data/products.csv')  
 
-# Sort by 'unit_price' in descending order
-sorted_df = df.sort_values(by='unit_price', ascending=False)
-print(sorted_df)
-```
+# Most expensive products first  
+sorted_df = df.sort_values(by='unit_price', ascending=False)  
 
-## Sort by multiple columns
+print(sorted_df[['product_name', 'unit_price']].head(10).to_string(index=False))  
+```  
 
-```python
-import pandas as pd
+## Sort by multiple columns  
 
-# Load the data from the CSV file
-df = pd.read_csv('products.csv')
+Pass a list of column names to `by`. Pandas sorts by the first column, and when  
+two rows have the same value in the first column, it uses the next column as a  
+tie-breaker.  
 
-# Sort by 'category' and then by 'unit_price'
-sorted_df = df.sort_values(by=['category', 'unit_price'])
-print(sorted_df)
-```
+```python  
+import pandas as pd  
 
-```python
-import pandas as pd
+df = pd.read_csv('data/products.csv')  
 
-df = pd.read_csv('products.csv')
-print(df.sort_values(['category', 'unit_price', 'units_in_stock'], ascending=[True, False, True]).to_string())
-```
+# First by category (A-Z), then by unit_price (cheapest first within each category)  
+sorted_df = df.sort_values(by=['category', 'unit_price'])  
 
+print(sorted_df[['product_name', 'category', 'unit_price']].head(15).to_string(index=False))  
+```  
 
-## Sort by index
+### Different direction for each column  
 
-```python
-import pandas as pd
+When sorting by several columns, `ascending` can be a list of the same length as  
+`by`. Each `True` means ascending and each `False` means descending for the  
+matching column.  
 
-# Load the data from the CSV file and set 'id' as the index
-df = pd.read_csv('products.csv', index_col='id')
+```python  
+import pandas as pd  
 
-# Sort by index
-sorted_df = df.sort_index()
-print(sorted_df)
-```
+df = pd.read_csv('data/products.csv')  
 
-## Custom sort order
+# category A-Z, then unit_price highest first, then units_in_stock lowest first  
+sorted_df = df.sort_values(  
+    by=['category', 'unit_price', 'units_in_stock'],  
+    ascending=[True, False, True],  
+)  
 
-```python
-import pandas as pd
+print(  
+    sorted_df[['product_name', 'category', 'unit_price', 'units_in_stock']]  
+    .head(15)  
+    .to_string(index=False)  
+)  
+```  
 
-df = pd.read_csv('products.csv')
+## Sort by index  
 
-# Define custom sort order for 'category'
-category_order = ['Condiments', 'Beverages', 'Produce', 'Meat/Poultry', 'Seafood', 'Dairy Products', 'Confections']
-df['category'] = pd.Categorical(df['category'], categories=category_order, ordered=True)
+`sort_index()` sorts by the index labels instead of column values. This is  
+useful when the index is meaningful (for example, a product ID) and the rows got  
+out of order after filtering or concatenating.  
 
-# Sort by 'category' with custom order
-sorted_df = df.sort_values(by='category')
-print(sorted_df)
-```
+```python  
+import pandas as pd  
 
+# Use product id as the DataFrame index  
+df = pd.read_csv('data/products.csv', index_col='id')  
+
+# Sort by index in descending order  
+sorted_df = df.sort_index(ascending=False)  
+
+print(sorted_df[['product_name', 'unit_price']].head(10))  
+```  
+
+If the index is already sorted in ascending order, `sort_index()` keeps the  
+order; passing `ascending=False` reverses it.  
+
+## Custom sort order  
+
+Sometimes alphabetical order is not what we want. For categories, we may want a  
+specific business order, for example the most important category first. We can  
+turn the column into an **ordered categorical** type with  
+`pd.Categorical(..., categories=..., ordered=True)`.  
+
+> **Important:** List **all** categories that exist in the column. Any value not  
+> in `categories` becomes missing (`NaN`) and is no longer sorted as a category.  
+
+```python  
+import pandas as pd  
+
+df = pd.read_csv('data/products.csv')  
+
+# All 8 categories in the order we want  
+category_order = [  
+    'Condiments',  
+    'Beverages',  
+    'Produce',  
+    'Meat/Poultry',  
+    'Seafood',  
+    'Dairy Products',  
+    'Confections',  
+    'Grains/Cereals',  
+]  
+
+df['category'] = pd.Categorical(  
+    df['category'],  
+    categories=category_order,  
+    ordered=True,  
+)  
+
+# Sort using the custom category order  
+sorted_df = df.sort_values(by='category')  
+
+print(sorted_df[['product_name', 'category']].head(15).to_string(index=False))  
+```  
+
+The rows now follow the order in `category_order`: Condiments first, then  
+Beverages, and so on.  
+
+## Missing values while sorting  
+
+By default, missing values (`NaN`) are placed at the end when sorting. Use  
+`na_position='first'` to put them at the beginning.  
+
+```python  
+import pandas as pd  
+
+df = pd.read_csv('data/people_missing.csv')  
+
+print('Missing ages last (default):')  
+print(df.sort_values(by='Age', na_position='last'))  
+
+print('\nMissing ages first:')  
+print(df.sort_values(by='Age', na_position='first'))  
+```  
+
+## Quick summary  
+
+- `df.sort_values(by='column')` sorts ascending by default.  
+- Add `ascending=False` for descending order.  
+- Pass a list to `by=[...]` to sort by several columns; pass a matching list to  
+  `ascending=[True, False, ...]` for different directions.  
+- `df.sort_index()` sorts by row labels.  
+- Use `pd.Categorical(..., categories=..., ordered=True)` for a custom category  
+  order; include every category.  
+- Use `na_position='first'` or `'last'` to control where missing values go.  

@@ -1,233 +1,343 @@
-# Import data
+# Import and export data  
 
+Pandas can read data from many sources: CSV and Excel files, JSON, XML, HTML  
+tables, SQL databases, and web APIs. It can also write results back to files and  
+databases.  
 
-## XML to DataFrame
+This article starts with local files (no internet needed), then shows databases  
+and web APIs. Run all examples from the project root. Some examples write output  
+files into the current directory; the filenames are chosen so they do not  
+overwrite your input data.  
 
-```python
-import pandas as pd
+## Optional libraries  
 
-# URL of the XML file
-url = "https://webcode.me/users.xml"
+Install the extra libraries for the sections you need:  
 
-# Read the XML data into a DataFrame
-df = pd.read_xml(url)
+```bash  
+pip install openpyxl lxml html5lib beautifulsoup4 requests  
+pip install sqlalchemy psycopg2-binary python-decouple yfinance  
+```  
 
-# Display the DataFrame
-print(df)
-```
+| Task | Library |  
+|---|---|  
+| Excel `.xlsx` | `openpyxl` |  
+| XML and HTML | `lxml` (and `html5lib` / `beautifulsoup4` as alternatives) |  
+| HTTP requests | `requests` |  
+| PostgreSQL | `sqlalchemy`, `psycopg2-binary` (and `python-decouple` for `.env`) |  
+| Yahoo Finance | `yfinance` |  
 
-## JSON to DataFrame
+## CSV to DataFrame  
 
-```python
-import pandas as pd
-import requests
+`pd.read_csv` reads a CSV file into a DataFrame. Use `head()` to check the result.  
 
-# URL of the JSON file
-url = "https://webcode.me/users.json"
+```python  
+import pandas as pd  
 
-# Fetch the JSON data
-response = requests.get(url)
-json_data = response.json()
+df = pd.read_csv('data/users.csv')  
+print(df.head())  
+```  
 
-# Normalize the JSON data into a flat table
-df = pd.json_normalize(json_data['users'])
+Useful `read_csv` options:  
 
-# Display the DataFrame
-print(df)
-```
+- `sep=';'` for semicolon-separated files,  
+- `usecols=['id', 'first_name']` to read only some columns,  
+- `nrows=100` to read only the first 100 rows,  
+- `dtype={'salary': float}` to force a column type.  
 
----
+To save a DataFrame to CSV, use `to_csv`. `index=False` prevents writing the row  
+numbers as an extra column.  
 
-```python
-import pandas as pd
+```python  
+import pandas as pd  
 
-# URL of the JSON file
-url = "https://webcode.me/users.json"
+df = pd.read_csv('data/users.csv')  
+df.to_csv('users_out.csv', index=False)  
 
-# Read the JSON data into a DataFrame
-df_json = pd.read_json(url)
+print(pd.read_csv('users_out.csv').head())  
+```  
 
-# Flatten the DataFrame
-df = pd.json_normalize(df_json['users'])
+## Excel to DataFrame  
 
-# Display the DataFrame
-print(df)
-```
+`pd.read_excel` reads an Excel sheet. It needs the `openpyxl` package.  
 
----
+```python  
+import pandas as pd  
 
-JSON file to DataFrame
+df = pd.read_excel('data/users.xlsx')  
+print(df.head())  
+```  
 
-```python
-import pandas as pd
+Use `sheet_name='Sheet1'` (or a sheet name) to choose a sheet. By default Pandas  
+reads the first sheet.  
 
-file_name = 'users.json'
-df_json = pd.read_json(file_name)
+## JSON to DataFrame  
 
-# Flatten the DataFrame
-df = pd.json_normalize(df_json['users'])
+JSON is very common on the web. The file `data/users.json` looks like this:  
 
-# Display the DataFrame
-print(df)
-```
+```json  
+{  
+  "users": [  
+    {"id": 1, "first_name": "Robert", "last_name": "Brown", "occupation": "programmer", "salary": 5200},  
+    {"id": 2, "first_name": "Pamela", "last_name": "Kyle", "occupation": "writer", "salary": 4100}  
+  ]  
+}  
+```  
 
-## HTML table to DataFrame
+There is an outer dictionary with the key `"users"`, and inside it a list of  
+user objects. `pd.read_json` reads the file, but because of the outer key it  
+creates a DataFrame with one column named `users`. `pd.json_normalize` flattens  
+the list of dictionaries into proper rows and columns.  
 
-```python
-import pandas as pd
+```python  
+import pandas as pd  
 
-# URL of the HTML page containing the table
-url = "https://webcode.me/users.html"
+df_json = pd.read_json('data/users.json')  
+print(df_json)  
+print(df_json.columns)  
 
-# Read the HTML table into a DataFrame
-df_list = pd.read_html(url)
+# Flatten the list of user dictionaries into a table  
+users = pd.json_normalize(df_json['users'])  
+print(users)  
+```  
 
-# The function returns a list of DataFrames, so we select the first one
-df = df_list[0]
+### JSON from a web API with requests  
 
-# Display the DataFrame
-print(df)
-```
+For data from the internet, use `requests` to download it. Always pass a  
+`timeout`, check the HTTP status with `raise_for_status()`, and handle network  
+errors with `try/except`.  
 
-## Excel to DataFrame
+```python  
+import pandas as pd  
+import requests  
 
-```python
-import pandas as pd
+url = 'https://jsonplaceholder.typicode.com/users'  
 
-file_name = "users.xlsx"
+try:  
+    response = requests.get(url, timeout=15)  
+    response.raise_for_status()  # error for 4xx/5xx status codes  
+    payload = response.json()  
+except requests.RequestException as exc:  
+    raise SystemExit(f'Could not download JSON: {exc}')  
 
-df = pd.read_excel(file_name)
-print(df)
-```
+# The API returns a list of user dictionaries  
+df = pd.json_normalize(payload)  
+print(df[['id', 'name', 'email']].head())  
+```  
 
-## CSV to Excel
+This example needs an internet connection. If the network is unavailable, the  
+script stops with a clear message instead of hanging or crashing later.  
 
-```python
-import pandas as pd
+## XML to DataFrame  
 
-# URL of the CSV file
-url = 'https://webcode.me/users.csv'
+`pd.read_xml` reads XML into a DataFrame. It needs an XML parser such as `lxml`.  
+The file `data/users.xml` has a `<users>` root and one `<user>` element per row.  
 
-# Read the CSV content into a pandas DataFrame
-data = pd.read_csv(url)
+```python  
+import pandas as pd  
 
-# Write the DataFrame to Excel
-data.to_excel('users2.xlsx')
+df = pd.read_xml('data/users.xml')  
+print(df)  
+```  
 
-print("Data inserted successfully.")
-```
+Pandas turns each repeated child element (`<user>`) into a row and each nested  
+tag into a column. The columns are:  
+`id`, `first_name`, `last_name`, `occupation`, `salary`.  
 
+## HTML table to DataFrame  
 
-## PostgreSQL to DataFrame
+`pd.read_html` finds `<table>` elements in an HTML page or file and returns a  
+**list of DataFrames** — one DataFrame per table. Select the table you want with  
+an index, for example `[0]` for the first table. It also works with a URL.  
 
-```python
-import pandas as pd
+```python  
+import pandas as pd  
 
-# Create the connection string
-cs = 'postgresql://postgres:s$cret@localhost/testdb'
+tables = pd.read_html('data/users.html')  
+print(len(tables))   # number of tables found  
 
-# Execute a query to fetch data from the 'users' table
-query = "SELECT * FROM users"
-df = pd.read_sql_query(query, cs)
+df = tables[0]  
+print(df)  
+```  
 
-print(df)
-```
+## CSV to Excel  
 
+Read a CSV and write it to Excel with `to_excel`. This needs `openpyxl`.  
+`index=False` avoids an extra index column in the spreadsheet.  
 
-The `.env` file:
+```python  
+import pandas as pd  
 
-```.env
-DATABASE_URL=postgresql://postgres:s$cret@localhost/testdb
-```
+df = pd.read_csv('data/users.csv')  
 
-```python
-import pandas as pd
-from decouple import config
+# Save to a new Excel file (do not overwrite the input data/users.xlsx)  
+df.to_excel('users_out.xlsx', index=False, sheet_name='Users')  
 
-# pip install python-decouple
+print('Data inserted successfully.')  
+print(pd.read_excel('users_out.xlsx').head())  
+```  
 
-# Load the connection string from the .env file
-cs = config('DATABASE_URL')
+## CSV to SQLite  
 
-# Execute a query to fetch data from the 'users' table
-query = "SELECT * FROM users"
-df = pd.read_sql_query(query, cs)
+SQLite is a small file-based database that is part of the Python standard  
+library (`sqlite3`), so no server is needed. `to_sql` writes a DataFrame into a  
+table. With `if_exists='replace'`, an existing table with the same name is  
+replaced.  
 
-# Display the first 15 rows of the DataFrame
-print(df.head(15).to_string(index=False))
-```
+```python  
+import sqlite3  
+import pandas as pd  
 
-## CSV to SQLite
+df = pd.read_csv('data/users.csv')  
 
-```python
-import pandas as pd
-import sqlite3
+# Connect (or create) the database file  
+con = sqlite3.connect('users.db')  
 
-# URL of the CSV file
-url = 'https://webcode.me/users.csv'
+# Write the DataFrame to the users table  
+df.to_sql('users', con, if_exists='replace', index=False)  
 
-# Read the CSV content into a pandas DataFrame
-data = pd.read_csv(url)
+# Read it back to verify  
+result = pd.read_sql_query('SELECT * FROM users', con)  
+con.close()  
 
-# Connect to the SQLite database (or create it if it doesn't exist)
-with sqlite3.connect('test.db') as con:
+print(result)  
+```  
 
-    # Write the DataFrame to the users2 table in the SQLite database
-    data.to_sql('users2', con, if_exists='replace', index=False)
+- `sqlite3.connect('users.db')` opens or creates the database file.  
+- `to_sql(..., index=False)` does not write the DataFrame index as a column.  
+- `pd.read_sql_query(...)` runs a SQL query and returns a DataFrame.  
+- `con.close()` closes the connection when we are done.  
 
-    print("Data inserted successfully.")
-```
+## PostgreSQL to DataFrame  
 
+PostgreSQL is a database server. The examples below need a running PostgreSQL  
+server and the packages `sqlalchemy` and `psycopg2-binary`:  
+`pip install sqlalchemy psycopg2-binary`.  
 
+Replace the connection details with your own. Never commit real passwords to  
+version control.  
 
-## Stocks from Yahoo
+```python  
+from sqlalchemy import create_engine  
+import pandas as pd  
 
-```python
-import yfinance as yf
-import pandas as pd
+# Replace CHANGE_ME with your password and adjust host/database  
+connection_string = 'postgresql+psycopg2://postgres:CHANGE_ME@localhost/testdb'  
+engine = create_engine(connection_string)  
 
-# Define the ticker symbol
-ticker_symbol = 'AAPL'
+query = 'SELECT * FROM users'  
 
-# Get data on this ticker
-ticker_data = yf.Ticker(ticker_symbol)
+with engine.connect() as connection:  
+    df = pd.read_sql_query(query, connection)  
 
-# Get the historical prices for this ticker
-df = ticker_data.history(period='1y')
+print(df.head())  
+```  
 
-# Ensure the date contains only the date part
-df.index = df.index.date
+A safer way for real projects is to keep the connection string in a `.env` file  
+(never commit `.env` to git) and read it with `python-decouple`.  
 
-# Display the DataFrame
-print(df.head())
-```
+The `.env` file:  
 
-## BTC from Binance
+```text  
+DATABASE_URL=postgresql+psycopg2://postgres:your_password@localhost/testdb  
+```  
 
-```python
-import pandas as pd
-import requests
+The Python code:  
 
-# Define the Binance API endpoint and parameters
-url = "https://api.binance.com/api/v3/klines"
-params = {
-    'symbol': 'BTCUSDT',
-    'interval': '1d',
-    'limit': 30
-}
+```python  
+from decouple import config  
+from sqlalchemy import create_engine  
+import pandas as pd  
 
-# Fetch data from Binance API
-response = requests.get(url, params=params)
-data = response.json()
+connection_string = config('DATABASE_URL')  
+engine = create_engine(connection_string)  
 
-# Convert the data to a Pandas DataFrame
-df = pd.DataFrame(data, columns=['Open Time', 'Open', 'High', 'Low', 'Close', 'Volume', 
-                                 'Close Time', 'Quote Asset Volume', 'Number of Trades', 
-                                 'Taker Buy Base Asset Volume', 'Taker Buy Quote Asset Volume', 'Ignore'])
-df['Open Time'] = pd.to_datetime(df['Open Time'], unit='ms')
-df.set_index('Open Time', inplace=True)
+query = 'SELECT * FROM users'  
 
-# Display the DataFrame
-print(df.loc[:,['Open', 'High', 'Low', 'Close', 'Volume']])
-```
+with engine.connect() as connection:  
+    df = pd.read_sql_query(query, connection)  
 
+print(df.head(15).to_string(index=False))  
+```  
+
+These PostgreSQL examples cannot run without a configured database. They show  
+the pattern; for local practice the SQLite example above works out of the box.  
+
+## Stocks from Yahoo Finance  
+
+`yfinance` downloads stock market data. This example fetches one year of Apple  
+daily prices. It needs internet access and `pip install yfinance`.  
+
+```python  
+import pandas as pd  
+import yfinance as yf  
+
+symbol = 'AAPL'  
+
+try:  
+    ticker = yf.Ticker(symbol)  
+    df = ticker.history(period='1y')  
+except Exception as exc:  
+    raise SystemExit(f'Could not download stock data: {exc}')  
+
+if df.empty:  
+    raise SystemExit(f'No data returned for {symbol}')  
+
+# Keep only the date part in the index  
+df.index = df.index.date  
+
+print(df.head())  
+```  
+
+## BTC from Binance  
+
+The Binance public API returns recent BTC/USDT candlesticks. Some regions block  
+Binance, so the example uses a timeout and a clear error message. Values from  
+the API are converted with `pd.to_numeric`, and the timestamp is converted from  
+milliseconds to a real datetime.  
+
+```python  
+import pandas as pd  
+import requests  
+
+url = 'https://api.binance.com/api/v3/klines'  
+params = {  
+    'symbol': 'BTCUSDT',  
+    'interval': '1d',   # one candle per day  
+    'limit': 30,        # last 30 candles  
+}  
+
+try:  
+    response = requests.get(url, params=params, timeout=15)  
+    response.raise_for_status()  
+    data = response.json()  
+except requests.RequestException as exc:  
+    raise SystemExit(f'Could not download data from Binance: {exc}')  
+
+columns = [  
+    'open_time', 'open', 'high', 'low', 'close', 'volume', 'close_time',  
+    'quote_asset_volume', 'number_of_trades', 'taker_buy_base_volume',  
+    'taker_buy_quote_volume', 'ignore',  
+]  
+df = pd.DataFrame(data, columns=columns)  
+
+# Binance returns numbers as strings in JSON; convert them  
+for column in ['open', 'high', 'low', 'close', 'volume']:  
+    df[column] = pd.to_numeric(df[column])  
+
+# Convert milliseconds since 1970 to a datetime index  
+df['open_time'] = pd.to_datetime(df['open_time'], unit='ms')  
+df = df.set_index('open_time')  
+
+print(df[['open', 'high', 'low', 'close', 'volume']].head())  
+```  
+
+## Quick summary  
+
+- Local files: `read_csv`, `read_excel`, `read_json`, `read_xml`, `read_html`.  
+- Table from HTML: `read_html` returns a list, choose `[0]` for the first table.  
+- Save data: `to_csv`, `to_excel`, `to_sql` — usually with `index=False`.  
+- Web requests: use `requests.get(url, timeout=...)`, call `raise_for_status()`,  
+  and catch `requests.RequestException`.  
+- Binance/API values may be strings; convert them with `pd.to_numeric`.  
+- Databases: SQLite uses `sqlite3.connect`; PostgreSQL uses a connection string  
+  through SQLAlchemy. Keep passwords in environment variables, not in code.  

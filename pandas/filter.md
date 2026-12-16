@@ -1,208 +1,343 @@
-# Filter operations
+# Filter operations  
 
-Filtering operations in Pandas refer to the process of selecting a subset of data  
-from a DataFrame based on specific criteria. This is a crucial step in data analysis  
-for cleaning, exploring, and transforming data. Here are some common functions and  
-methods used for filtering data in Pandas, along with brief descriptions:
+**Filtering** means keeping only the rows that match a condition, for example  
+"all products with a price greater than 40" or "all employees in the Finance  
+team". Filtering is one of the most common tasks in data analysis.  
+
+In this article we learn:  
+
+- how boolean masks work,  
+- combine conditions with `&` (AND) and `|` (OR),  
+- use `isin`, `~` (NOT), `str.contains`, and `query`,  
+- filter numbers with `between`,  
+- filter missing values,  
+- use `apply` for custom conditions,  
+- the difference between `.filter()` (filters labels) and filtering rows by  
+  values.  
+
+## How boolean masks work  
+
+A comparison like `df['unit_price'] > 40` is applied to every row and produces a  
+Series of `True` and `False` values — this is called a **boolean mask**. When we  
+put that mask inside `df[...]`, Pandas keeps only the rows where the mask is  
+`True`.  
+
+```python  
+import pandas as pd  
+
+df = pd.read_csv('data/products.csv')  
+
+# A boolean mask: True where unit_price > 40, False elsewhere  
+mask = df['unit_price'] > 40  
+print(mask.head(10))  
+
+# Keep the rows where the mask is True  
+filtered_df = df[mask]  
+print(len(filtered_df))  
+print(filtered_df.head().to_string(index=False))  
+```  
+
+You can write both steps in one line: `df[df['unit_price'] > 40]`. They mean  
+exactly the same thing.  
+
+### Show products with empty stock  
+
+This example from the original README finds products where `units_in_stock` is  
+exactly zero.  
+
+```python  
+import pandas as pd  
+
+df = pd.read_csv('data/products.csv')  
+
+df_empty_stocks = df[df['units_in_stock'] == 0]  
+print(len(df_empty_stocks))  
+print(df_empty_stocks.head().to_string(index=False))  
+```  
+
+> **Important:** Use `==` for comparison, not `=`. A single `=` assigns a value;  
+> a double `==` asks "is it equal?".  
+
+## Filter rows by multiple conditions  
+
+Combine two conditions with `&` for AND (both must be true) or `|` for OR (at  
+least one must be true). **Always wrap each condition in parentheses**, because  
+`&` and `|` have higher precedence than comparisons like `>`.  
+
+```python  
+import pandas as pd  
+
+df = pd.read_csv('data/products.csv')  
+
+# unit_price > 20 AND units_in_stock < 50  
+filtered_df = df[(df['unit_price'] > 20) & (df['units_in_stock'] < 50)]  
+
+print(len(filtered_df))  
+print(filtered_df.head(10).to_string(index=False))  
+```  
+
+Compare with the wrong version (no parentheses):  
+`df['unit_price'] > 20 & df['units_in_stock'] < 50` raises an error because  
+Pandas tries to evaluate `20 & df['units_in_stock']` first.  
+
+Also use `&` and `|`, not Python's keywords `and` and `or`, when working with  
+Series. `and`/`or` expect a single `True`/`False`, not a whole column.  
+
+```python  
+import pandas as pd  
+
+df = pd.read_csv('data/products.csv')  
+
+# OR: category is Seafood OR Beverages  
+filtered_df = df[(df['category'] == 'Seafood') | (df['category'] == 'Beverages')]  
+
+print(len(filtered_df))  
+print(filtered_df.head(10).to_string(index=False))  
+```  
+
+## Filter rows with `isin`  
+
+`isin([...])` checks whether each value is in a list of allowed values. It is  
+much cleaner than chaining many `|` conditions.  
+
+```python  
+import pandas as pd  
+
+df = pd.read_csv('data/products.csv')  
+
+# Keep rows where category is either Beverages or Condiments  
+filtered_df = df[df['category'].isin(['Beverages', 'Condiments'])]  
+print(filtered_df.head(10).to_string(index=False))  
+```  
+
+## Filter rows by negation with `~`  
+
+The `~` operator means NOT. It flips `True` to `False` and `False` to `True`.  
+
+```python  
+import pandas as pd  
+
+df = pd.read_csv('data/products.csv')  
+
+# Keep rows where category is NOT Condiments  
+filtered_df = df[~df['category'].isin(['Condiments'])]  
+print(len(filtered_df))  
+print(filtered_df.head(10).to_string(index=False))  
+```  
+
+You can also negate a single comparison: `df[~(df['unit_price'] > 40)]` is the  
+same as `df[df['unit_price'] <= 40]`.  
+
+## Filter rows by string matching  
+
+For text columns, `.str` gives access to string methods. `str.contains('text')`  
+keeps rows where the text contains the given substring.  
+
+```python  
+import pandas as pd  
+
+df = pd.read_csv('data/products.csv')  
+
+# Product name contains "Che" (uppercase C, lowercase he)  
+filtered_df = df[df['product_name'].str.contains('Che')]  
+print(filtered_df)  
+
+print('---------------------------------')  
+
+# Case-insensitive search: both "Che..." and "che..." match  
+filtered_df = df[df['product_name'].str.contains('che', case=False)]  
+print(filtered_df)  
+```  
+
+By default `str.contains` is case-sensitive. Options you will often use:  
+
+- `case=False` — ignore uppercase/lowercase differences,  
+- `na=False` — treat missing values as `False` instead of raising an error or  
+  returning `NaN`.  
+
+## Filter rows based on index labels  
+
+The DataFrame index starts at 0 by default. `.loc[[...]]` selects rows by their  
+**labels** (not positions). Here we keep the rows with labels 0, 1, 5, 6, and 7.  
+
+```python  
+import pandas as pd  
+
+df = pd.read_csv('data/products.csv')  
+
+filtered_df = df.loc[[0, 1, 5, 6, 7]]  
+print(filtered_df.to_string(index=False))  
+```  
+
+> **Tip:** If you changed the index (for example set it to product ids), these  
+> numbers refer to the new labels, not to row positions. Use `.iloc` when you  
+> want positions.  
+
+## Filter rows with `query`  
+
+`query()` lets you write the condition as a readable string. It is convenient  
+when there are several conditions.  
+
+```python  
+import pandas as pd  
+
+df = pd.read_csv('data/products.csv')  
+
+# Use "and" / "or" inside a query string (no & / | needed)  
+filtered_df = df.query("unit_price > 20 and category == 'Seafood'")  
+print(filtered_df.to_string(index=False))  
+```  
+
+Notes:  
+
+- Inside the query string, text values need quotes: `category == 'Seafood'`.  
+- Use `and`, `or`, and `not` inside `query`; do not use `&`, `|`, `~`.  
+- For dynamic values from Python variables, prefix the variable with `@`  
+  (for example `"unit_price > @min_price"`).  
+
+## Filter numbers with `between`  
+
+`Series.between(low, high)` returns `True` for values inside a range. Both ends  
+are included by default.  
+
+```python  
+import pandas as pd  
+
+df = pd.read_csv('data/products.csv')  
+
+# Products with price from 10 to 20 inclusive  
+filtered_df = df[df['unit_price'].between(10, 20)]  
+print(len(filtered_df))  
+print(filtered_df.head(10).to_string(index=False))  
+```  
+
+## Filter rows using a function with `apply`  
+
+Sometimes the condition is more complex than a simple comparison. You can write  
+a normal Python function and use `.apply()` to call it for each value of a  
+column. The function must return `True` or `False`.  
+
+```python  
+import pandas as pd  
+
+df = pd.read_csv('data/products.csv')  
 
 
-## List of methods
-
-| Method                      | Description |
-|-----------------------------|-------------|
-| `DataFrame.loc[]`           | Access a group of rows and columns by labels or a boolean array. Ideal for label-based indexing.<br>Example: `df.loc[df['column_name'] > 50]` |
-| `DataFrame.iloc[]`          | Access a group of rows and columns by integer positions (integer-based indexing).<br>Example: `df.iloc[0:5]` (first five rows) |
-| `DataFrame.query()`         | Query the columns of a DataFrame with a boolean expression. It's a convenient method to perform filtering with complex conditions.<br>Example: `df.query('column_name > 50')` |
-| `DataFrame[df['column']]`   | Basic filtering using boolean indexing to select rows where a condition is true.<br>Example: `df[df['column_name'] > 50]` |
-| `DataFrame.isin()`          | Filter rows where column values are in a specified list of values.<br>Example: `df[df['column_name'].isin(['value1', 'value2'])]` |
-| `DataFrame.str.contains()`  | Filter rows where column values (usually strings) contain a specified substring.<br>Example: `df[df['column_name'].str.contains('substring')]` |
-| `DataFrame.notnull() / DataFrame.isnull()` | Filter rows where column values are not null (`notnull()`) or are null (`isnull()`).<br>Example: `df[df['column_name'].notnull()]` |
-| `DataFrame.groupby().filter()` | Filter groups of rows based on some condition applied to each group.<br>Example: `df.groupby('group_column').filter(lambda x: len(x) > 10)` |
-| `DataFrame.apply()`         | Apply a function along an axis of the DataFrame. Useful for applying custom filters.<br>Example: `df[df['column_name'].apply(lambda x: x > 50)]` |
-| `DataFrame.dropna()`        | Remove missing values. Can drop rows or columns with null values.<br>Example: `df.dropna()` (drops rows with any null values) |
-| `DataFrame.filter()`        | Subset the rows or columns of a DataFrame according to labels in the index.<br>Example: `df.filter(items=['column1', 'column2'])` |
+def price_filter(price):  
+    return price > 40  
 
 
-## Example Usage
+# apply(price_filter) returns a boolean mask  
+filtered_df = df[df['unit_price'].apply(price_filter)]  
+print(len(filtered_df))  
+print(filtered_df.head().to_string(index=False))  
+```  
 
-```python
-import pandas as pd
+> **Performance tip:** `apply` is handy for custom logic, but it is slower than  
+> vectorized conditions like `df['unit_price'] > 40`. Use direct comparisons  
+> when you can.  
 
-# Sample DataFrame
-data = {
-    'id': [1, 2, 3, 4, 5],
-    'product_name': ['A', 'B', 'C', 'D', 'E'],
-    'unit_price': [10, 20, 30, 40, 50],
-    'units_in_stock': [100, 0, 50, 60, 0]
-}
-df = pd.DataFrame(data)
+## Filter missing values  
 
-# Example 1: Filter rows where unit_price is greater than 25
-filtered_df_1 = df[df['unit_price'] > 25]
+Missing values are represented by `NaN`. `isna()` (or `isnull()`) returns `True`  
+for missing values, and `notna()` (or `notnull()`) returns `True` for values  
+that are present.  
 
-# Example 2: Filter rows using query method
-filtered_df_2 = df.query('unit_price > 25')
+```python  
+import pandas as pd  
 
-# Example 3: Filter rows where units_in_stock is not zero
-filtered_df_3 = df[df['units_in_stock'] != 0]
+df = pd.read_csv('data/people_missing.csv')  
 
-print(filtered_df_1)
-print(filtered_df_2)
-print(filtered_df_3)
-```
+print(df)  
 
+# Rows where Age is missing  
+print('\nMissing Age:')  
+print(df[df['Age'].isna()])  
 
-## Filter rows by col value
+# Rows where Age is present  
+print('\nAge is present:')  
+print(df[df['Age'].notna()])  
 
-```python
-import pandas as pd
+# Combine: City is missing AND Age is present  
+print('\nMissing City, present Age:')  
+print(df[df['City'].isna() & df['Age'].notna()])  
+```  
 
-# Load the data from the CSV file
-df = pd.read_csv('products.csv')
+There is also `df.dropna()`, which removes rows with missing values, and  
+`df.fillna(...)`, which replaces them. Both are explained in  
+[Cleaning data](cleaning.md).  
 
-# Filter rows where unit_price is greater than 40
-filtered_df = df[df['unit_price'] > 40]
-print(len(filtered_df))
-print(filtered_df)
-```
+## The `filter()` function (filters labels, not values)  
 
-## Filter rows by multiple conditions
+Pandas has a method called `filter()`. Be careful: it filters **rows or columns  
+by labels**, not by cell values. To filter values, use boolean masks as above.  
 
-```python
-import pandas as pd
+### Filter rows by named index labels  
 
-# Load the data from the CSV file
-df = pd.read_csv('products.csv')
+```python  
+import pandas as pd  
 
-# Filter rows where unit_price is greater than 20 and units_in_stock is less than 50
-filtered_df = df[(df['unit_price'] > 20) & (df['units_in_stock'] < 50)]
-print(filtered_df)
-```
+data = {  
+    'product_name': ['Chai', 'Chang', 'Aniseed Syrup', "Chef Anton's Cajun Seasoning", "Chef Anton's Gumbo Mix"],  
+    'category': ['Beverages', 'Beverages', 'Condiments', 'Condiments', 'Condiments'],  
+    'unit_price': [18.0, 19.0, 10.0, 22.0, 21.35],  
+    'units_in_stock': [39, 17, 13, 53, 0],  
+}  
+df = pd.DataFrame(data)  
+df.index = ['P001', 'P002', 'P003', 'P004', 'P005']  
 
-## Filter rows with `isin`
+# Keep only these index labels (axis=0 means rows)  
+filtered_df = df.filter(items=['P001', 'P003', 'P005'], axis=0)  
+print(filtered_df)  
+```  
 
-```python
-import pandas as pd
+### Filter columns by name  
 
-# Load the data from the CSV file
-df = pd.read_csv('products.csv')
+```python  
+import pandas as pd  
 
-# Filter rows where category is either 'Beverages' or 'Condiments'
-filtered_df = df[df['category'].isin(['Beverages', 'Condiments'])]
-print(filtered_df)
-```
+data = {  
+    'product_name': ['Chai', 'Chang', 'Aniseed Syrup', "Chef Anton's Cajun Seasoning", "Chef Anton's Gumbo Mix"],  
+    'category': ['Beverages', 'Beverages', 'Condiments', 'Condiments', 'Condiments'],  
+    'unit_price': [18.0, 19.0, 10.0, 22.0, 21.35],  
+    'units_in_stock': [39, 17, 13, 53, 0],  
+}  
+df = pd.DataFrame(data)  
 
-## Filter rows by negation
+# Keep only these columns (axis=1 means columns)  
+filtered_df = df.filter(items=['product_name', 'unit_price'], axis=1)  
+print(filtered_df)  
+```  
 
-Use the `~` operator.
+`filter()` also accepts `like='price'` (substring match) and `regex='...'`  
+(regular expression). It is useful when column names follow a pattern, but it  
+does not look at the data inside the cells.  
 
-```python
-import pandas as pd
+## Quick reference  
 
-# Load the data from the CSV file
-df = pd.read_csv('products.csv')
+| Method / expression | What it does | Example |  
+|---|---|---|  
+| `df[mask]` | Keep rows where a boolean mask is `True` | `df[df['unit_price'] > 25]` |  
+| `df.loc[mask]` | Same, using label-based `.loc` | `df.loc[df['unit_price'] > 25]` |  
+| `df.iloc[a:b]` | Select rows by integer position | `df.iloc[0:5]` |  
+| `&`, `\|`, `~` | Combine / negate boolean masks | `df[(df['a'] > 1) & (df['b'] < 5)]` |  
+| `Series.isin(list)` | Value is one of the listed values | `df[df['category'].isin(['A', 'B'])]` |  
+| `Series.between(a, b)` | Value is between two numbers (inclusive) | `df[df['unit_price'].between(10, 20)]` |  
+| `Series.str.contains('x')` | Text contains a substring | `df[df['name'].str.contains('Che', case=False)]` |  
+| `Series.isna()` / `notna()` | Missing / not missing | `df[df['Age'].notna()]` |  
+| `df.query('...')` | Filter with a readable expression string | `df.query("unit_price > 25")` |  
+| `Series.apply(func)` | Apply a custom function | `df[df['unit_price'].apply(func)]` |  
+| `df.dropna()` | Remove rows with missing values | `df.dropna()` |  
+| `df.filter(items=[...], axis=...)` | Filter rows/columns by labels | `df.filter(items=['unit_price'], axis=1)` |  
+| `df.groupby('col').filter(func)` | Keep/drop whole groups | `grouped.filter(lambda g: len(g) > 10)` |  
 
-# Filter rows where category is not 'Condiments'
-filtered_df = df[~df['category'].isin(['Condiments'])]
-print(filtered_df)
-```
+## Quick summary  
 
-## Filter rows by string matching
-
-```python
-import pandas as pd
-
-# Load the data from the CSV file
-df = pd.read_csv('products.csv')
-
-# Filter rows where product_name contains 'Che'
-filtered_df = df[df['product_name'].str.contains('Che')]
-print(filtered_df)
-```
-
-## Filter rows based on index
-
-Index values start with 0 by default.  
-
-```python
-import pandas as pd
-
-# Load the data from the CSV file
-df = pd.read_csv('products.csv')
-
-# Filter rows where index is 0, 1, 5, 6, or 7 (Note: DataFrame index starts from 0)
-filtered_df = df.loc[[0, 1, 5, 6, 7]]
-print(filtered_df)
-```
-
-## Filter rows with query 
-
-```python
-import pandas as pd
-
-# Load the data from the CSV file
-df = pd.read_csv('products.csv')
-
-# Filter rows where unit_price is greater than 20 and category is equal 
-# to Seafood using query method
-filtered_df = df.query("unit_price > 20 and category == 'Seafood'")
-print(filtered_df)
-```
-
-## Filter rows using a function
-
-```python
-import pandas as pd
-
-# Load the data from the CSV file
-df = pd.read_csv('products.csv')
-
-# Define a function to filter rows
-def price_filter(price):
-    return price > 40
-
-# Apply the function to filter rows
-filtered_df = df[df['unit_price'].apply(price_filter)]
-print(filtered_df)
-```
-
-## The filter function
-
-The `filter` function is most useful for filtering rows or columns based on their labels, which means  
-it works best when you have a named index (either row or column labels). 
-
-```python
-import pandas as pd
-
-# Sample DataFrame with named index
-data = {
-    'product_name': ['Chai', 'Chang', 'Aniseed Syrup', 'Chef Anton\'s Cajun Seasoning', 'Chef Anton\'s Gumbo Mix'],
-    'category': ['Beverages', 'Beverages', 'Condiments', 'Condiments', 'Condiments'],
-    'unit_price': [18.0, 19.0, 10.0, 22.0, 21.35],
-    'units_in_stock': [39, 17, 13, 53, 0]
-}
-df = pd.DataFrame(data)
-df.index = ['P001', 'P002', 'P003', 'P004', 'P005']
-
-# Filter rows with named index labels
-filtered_df = df.filter(items=['P001', 'P003', 'P005'], axis=0)
-print(filtered_df)
-```
-
-```python
-import pandas as pd
-
-# Sample DataFrame
-data = {
-    'product_name': ['Chai', 'Chang', 'Aniseed Syrup', 'Chef Anton\'s Cajun Seasoning', 'Chef Anton\'s Gumbo Mix'],
-    'category': ['Beverages', 'Beverages', 'Condiments', 'Condiments', 'Condiments'],
-    'unit_price': [18.0, 19.0, 10.0, 22.0, 21.35],
-    'units_in_stock': [39, 17, 13, 53, 0]
-}
-df = pd.DataFrame(data)
-
-# Filter columns by names
-filtered_df = df.filter(items=['product_name', 'unit_price'], axis=1)
-print(filtered_df)
-```
-
+- A condition like `df['unit_price'] > 40` creates a boolean mask; put it inside  
+  `df[...]` to keep matching rows.  
+- Wrap each condition in parentheses when using `&` or `|`.  
+- Use `isin` for membership tests and `~` to negate.  
+- Use `.str.contains(..., case=False)` for text search.  
+- `query()` gives a clean shorthand for readable conditions.  
+- `filter()` filters labels (row/column names), not values.  
+- Prefer vectorized conditions over `.apply()` when possible.  

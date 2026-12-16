@@ -1,0 +1,9 @@
+{
+  "users": [
+    {"id": 1, "first_name": "Robert", "last_name": "Brown", "occupation": "programmer", "salary": 5200},
+    {"id": 2, "first_name": "Pamela", "last_name": "Kyle", "occupation": "writer", "salary": 4100},
+    {"id": 3, "first_name": "Lucy", "last_name": "Smith", "occupation": "teacher", "salary": 3900},
+    {"id": 4, "first_name": "John", "last_name": "Doe", "occupation": "doctor", "salary": 6100},
+    {"id": 5, "first_name": "Alice", "last_name": "Johnson", "occupation": "engineer", "salary": 5500}
+  ]
+}
