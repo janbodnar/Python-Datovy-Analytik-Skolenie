@@ -155,7 +155,9 @@ a discount or a tax can give a price such as `7.325`, but we pay in whole
 cents.
 
 To round to cents, use the `quantize` method. Its argument is an example of
-the result format: `Decimal('0.01')` means "two decimal places".
+the result format: `Decimal('0.01')` means "two decimal places". In the same
+way, `Decimal('1')` means whole units and `Decimal('0.1')` means one decimal
+place.
 
 ```python
 from decimal import Decimal, ROUND_HALF_UP
@@ -175,19 +177,22 @@ print(price.quantize(cent, rounding=ROUND_HALF_UP))
 Why are the results different? A `5` at the end is exactly in the middle, so
 there are two reasonable ways to round it:
 
-- `ROUND_HALF_UP` rounds the 5 up: `7.325` → `7.33`. This is how most people
-  learned to round at school.
+- `ROUND_HALF_UP` rounds the 5 away from zero: `7.325` → `7.33`. This is how
+  most people learned to round at school.
 - `ROUND_HALF_EVEN` is the **default**. It rounds to the even neighbour:
   `7.325` → `7.32` (2 is even). This is also called **banker's rounding**.
-  Over many numbers, the rounding errors cancel out instead of always going
-  up.
+  Exact ties are split between rounding up and down, so they do not
+  systematically push a large total upward.
 
 > **Which one should I use?** Follow the rules of your country, company, or
-> tax office. Invoices often use `ROUND_HALF_UP`.
+> tax office. Invoices often use `ROUND_HALF_UP`. Step 5 shows all modes and
+> explains when to use them.
 
 ### Python's `round` and floats
 
-Python's built-in `round` also uses banker's rounding:
+Python's built-in `round` uses banker's rounding for floats. For `Decimal`
+values it uses the current context's rounding mode (which defaults to
+`ROUND_HALF_EVEN`).
 
 ```python
 print(round(0.5), round(1.5), round(2.5))
@@ -217,57 +222,92 @@ The `Decimal` is exactly `2.675`, so banker's rounding gives `2.68`
 
 ## Step 5: Rounding modes
 
-The `decimal` module has several rounding modes. This example rounds three
-numbers to two decimal places with six common modes:
+The `decimal` module has several rounding modes. You choose one with the
+`rounding=` argument of `quantize`. The default is `ROUND_HALF_EVEN`. This
+example rounds five carefully chosen numbers to two decimal places with the
+seven common modes:
 
 ```python
-from decimal import (Decimal, ROUND_HALF_UP, ROUND_HALF_EVEN, ROUND_DOWN,
-                     ROUND_UP, ROUND_CEILING, ROUND_FLOOR)
+from decimal import (Decimal, ROUND_HALF_UP, ROUND_HALF_EVEN,
+                     ROUND_HALF_DOWN, ROUND_DOWN, ROUND_UP,
+                     ROUND_CEILING, ROUND_FLOOR)
 
-modes = {
-    'ROUND_HALF_UP': ROUND_HALF_UP,
-    'ROUND_HALF_EVEN': ROUND_HALF_EVEN,
-    'ROUND_DOWN': ROUND_DOWN,
-    'ROUND_UP': ROUND_UP,
-    'ROUND_CEILING': ROUND_CEILING,
-    'ROUND_FLOOR': ROUND_FLOOR,
-}
+modes = [
+    ('ROUND_HALF_UP', ROUND_HALF_UP),
+    ('ROUND_HALF_EVEN', ROUND_HALF_EVEN),
+    ('ROUND_HALF_DOWN', ROUND_HALF_DOWN),
+    ('ROUND_DOWN', ROUND_DOWN),
+    ('ROUND_UP', ROUND_UP),
+    ('ROUND_CEILING', ROUND_CEILING),
+    ('ROUND_FLOOR', ROUND_FLOOR),
+]
 
-numbers = ['2.345', '2.355', '-2.345']
+numbers = ['2.341', '2.345', '2.349', '2.355', '-2.345']
 cent = Decimal('0.01')
 
-print(f"{'':16}", *(f'{n:>8}' for n in numbers))
+print(f"{'':18}", *(f'{n:>8}' for n in numbers))
 
-for name, mode in modes.items():
+for name, mode in modes:
     rounded = [Decimal(n).quantize(cent, rounding=mode) for n in numbers]
-    print(f'{name:16}', *(f'{r:>8}' for r in rounded))
+    print(f'{name:18}', *(f'{r:>8}' for r in rounded))
 ```
 
 ```
-                    2.345    2.355   -2.345
-ROUND_HALF_UP        2.35     2.36    -2.35
-ROUND_HALF_EVEN      2.34     2.36    -2.34
-ROUND_DOWN           2.34     2.35    -2.34
-ROUND_UP             2.35     2.36    -2.35
-ROUND_CEILING        2.35     2.36    -2.34
-ROUND_FLOOR          2.34     2.35    -2.35
+                      2.341    2.345    2.349    2.355   -2.345
+ROUND_HALF_UP          2.34     2.35     2.35     2.36    -2.35
+ROUND_HALF_EVEN        2.34     2.34     2.35     2.36    -2.34
+ROUND_HALF_DOWN        2.34     2.34     2.35     2.35    -2.34
+ROUND_DOWN             2.34     2.34     2.34     2.35    -2.34
+ROUND_UP               2.35     2.35     2.35     2.36    -2.35
+ROUND_CEILING          2.35     2.35     2.35     2.36    -2.34
+ROUND_FLOOR            2.34     2.34     2.34     2.35    -2.35
 ```
 
-What each mode does:
+The numbers were chosen to show the differences:
 
-| Mode | Rule |
-|---|---|
-| `ROUND_HALF_UP` | nearest value; a 5 rounds away from zero |
-| `ROUND_HALF_EVEN` | nearest value; a 5 rounds to the even digit (default) |
-| `ROUND_HALF_DOWN` | nearest value; a 5 rounds toward zero |
-| `ROUND_DOWN` | always toward zero (cuts off the extra digits) |
-| `ROUND_UP` | always away from zero |
-| `ROUND_CEILING` | always up, toward positive infinity |
-| `ROUND_FLOOR` | always down, toward negative infinity |
+- `2.345` and `2.355` are exact ties: the digit we drop is a `5` with nothing
+  after it. `2.345` is between `2.34` and `2.35`; `2.355` is between `2.35`
+  and `2.36`.
+- `2.341` is below the midpoint and `2.349` is above it, so modes that always
+  round in one direction differ there.
+- `-2.345` shows the difference between modes that work *away from zero* and
+  modes that work toward positive or negative infinity.
+
+| Mode | Rule | Example (to cents) | When to use |
+|---|---|---|---|
+| `ROUND_HALF_UP` | Nearest value; ties away from zero | `2.345 → 2.35`, `-2.345 → -2.35` | Invoices, prices, and taxes when the rule says to round halves up; usual school rounding |
+| `ROUND_HALF_EVEN` | Nearest value; ties to the even digit (default) | `2.345 → 2.34`, `2.355 → 2.36` | Default; statistics, science, and long runs of financial calculations where ties should not always round up |
+| `ROUND_HALF_DOWN` | Nearest value; ties toward zero | `2.355 → 2.35`, `-2.345 → -2.34` | Rare: only when a contract or specification requires ties toward zero |
+| `ROUND_DOWN` | Toward zero (cuts off extra digits) | `2.349 → 2.34`, `-2.349 → -2.34` | Truncating digits, or limits for positive amounts where you must not round up |
+| `ROUND_UP` | Away from zero | `2.341 → 2.35`, `-2.341 → -2.35` | Conservative upper estimates; billing or ordering whole units when any fraction must be covered |
+| `ROUND_CEILING` | Toward positive infinity | `2.341 → 2.35`, `-2.341 → -2.34` | Matches `math.ceil`: minimum whole units needed (pages, boxes, seats, time slots) |
+| `ROUND_FLOOR` | Toward negative infinity | `2.349 → 2.34`, `-2.349 → -2.35` | Matches `math.floor`: maximum whole units that fit; conservative lower bound |
 
 Look at the `-2.345` column. `ROUND_UP` gives `-2.35`, but `ROUND_CEILING`
-gives `-2.34`. "Up" means *away from zero*, while "ceiling" means *toward the
-larger number*. For negative numbers, that is a difference.
+gives `-2.34`. `ROUND_UP`, `ROUND_DOWN`, `ROUND_HALF_UP`, and
+`ROUND_HALF_DOWN` are relative to zero, so negative numbers mirror positive
+ones. `ROUND_CEILING` and `ROUND_FLOOR` are relative to the number line:
+ceiling goes toward the larger number (positive infinity), floor toward the
+smaller one (negative infinity). For negative numbers, that is a difference.
+
+### Which mode should I use?
+
+- **No special rule:** keep the default `ROUND_HALF_EVEN`.
+- **Invoices and tax:** use `ROUND_HALF_UP` when your country, company, or tax
+  rules require it. Also check *where* to round: on each line item, on each
+  tax rate, or once on the invoice total.
+- **"At least" / round up:** use `ROUND_CEILING` for a mathematical ceiling,
+  or `ROUND_UP` for "away from zero". For positive amounts they give the same
+  result.
+- **"At most" / round down:** use `ROUND_FLOOR` for a mathematical floor, or
+  `ROUND_DOWN` for truncation toward zero. For positive amounts they give the
+  same result.
+- **Special rules:** use `ROUND_HALF_DOWN` only when a contract or
+  specification explicitly asks for ties toward zero.
+
+> **One more mode:** Python also defines `ROUND_05UP`. It is part of the
+> decimal specification and is rarely needed in application code; the seven
+> modes above cover almost all practical cases.
 
 ## Step 6: Precision
 
@@ -353,26 +393,92 @@ False
 ```
 
 For exact fractions, Python has the `fractions` module. A `Fraction` stores a
-numerator and a denominator:
+ratio of two whole numbers: a numerator and a denominator. It keeps the ratio
+reduced to the smallest whole numbers, and arithmetic stays exact:
 
 ```python
 from fractions import Fraction
 
 third = Fraction(1, 3)
 
+print(third)
 print(third * 3)
 print(third * 3 == 1)
 print(Fraction(1, 3) + Fraction(1, 6))
+print(Fraction(2, 4))
+print(third.numerator, third.denominator)
 ```
 
 ```
+1/3
 1
 True
 1/2
+1/2
+1 3
 ```
 
-> **When to use what:** `float` for science and statistics, `Decimal` for
-> money, `Fraction` for exact ratios (for example in maths exercises).
+`Fraction(2, 4)` is automatically reduced to `1/2`. You can read the two parts
+directly with `.numerator` and `.denominator`.
+
+### Create Fractions from whole numbers or strings
+
+Just like with `Decimal`, do not create a `Fraction` from a float if you want
+an exact value:
+
+```python
+from decimal import Decimal
+from fractions import Fraction
+
+print(Fraction(Decimal('0.1')))
+print(Fraction('0.1'))
+print(Fraction(0.1))
+```
+
+```
+1/10
+1/10
+3602879701896397/36028797018963968
+```
+
+`Fraction(Decimal('0.1'))` and `Fraction('0.1')` get exactly one tenth.
+`Fraction(0.1)` starts from the imprecise binary float from Step 1, so it
+copies that huge fraction instead.
+
+> **Rule:** build a `Fraction` from whole numbers (`Fraction(1, 3)`), a decimal
+> string (`Fraction('0.1')`), or a `Decimal`, not from a float.
+
+### Where are Fractions used?
+
+Use `Fraction` when you need an **exact ratio** and the result can stay as a
+ratio:
+
+- **Sharing and scaling:** dividing 5 pizzas among 3 people gives `5/3` of a
+  pizza each. Scaling a recipe by `3/2` multiplies the amounts exactly.
+- **Ratios and proportions:** `Fraction(1, 3) == Fraction(2, 6)` is `True`.
+  Comparing ratios does not involve any rounding.
+- **Probability and maths:** with a fair die, the chance of rolling a 1 or a 2
+  is `Fraction(1, 6) + Fraction(1, 6)`, which is `1/3` exactly.
+- **Geometry and measurement:** a slope of `1/3` stays exact when you combine
+  or compare it with other slopes.
+
+`Fraction` is **not** a good fit for money: money needs a fixed number of
+decimal places and a defined rounding rule, so use `Decimal` there. Fractions
+are also slower than floats, and denominators can grow very large in long
+calculations. When you finally need an approximate number (for a chart or a
+report), convert at the end: `float(Fraction(1, 3))` gives
+`0.3333333333333333`.
+
+> **Mixing types:** do not mix `Fraction` with `Decimal` in one calculation;
+> Python raises `TypeError`. `Fraction + float` silently returns a float, so
+> the result is no longer exact. Convert explicitly if you need to combine
+> them.
+
+| Type | Best for | Example |
+|---|---|---|
+| `float` | Science, statistics, fast approximate numbers | `0.1 + 0.2` (the tiny binary error is acceptable) |
+| `Decimal` | Money, invoices, fixed decimal places and rounding | `Decimal('19.99') * 3` |
+| `Fraction` | Exact ratios, proportions, probability, maths | `Fraction(1, 3) * 3 == 1` |
 
 ## Step 8: Example – an invoice
 
@@ -511,28 +617,54 @@ If you forget and write `* 1.13`, you get the `TypeError` from Step 3.
 
 ### Round a column to cents
 
-`quantize` is a method of a single `Decimal`. To run it on every value of a
-column, use `map`:
+In Step 4 we used `quantize` on a single `Decimal`. A Pandas `Series` does
+not have a `quantize` method, and because the column has dtype `object`,
+Pandas cannot run the operation as a fast numeric vector operation either.
+Instead, `map` walks through the column, calls a function once for each
+`Decimal` value, and returns a new Series with the rounded values.
+
+A named function is easier to reuse and test than a lambda:
 
 ```python
+from decimal import ROUND_HALF_UP
+
 cent = Decimal('0.01')
 
-df['unit_price'] = df['unit_price'].map(lambda x: x.quantize(cent))
+def to_cents(value):
+    return value.quantize(cent, rounding=ROUND_HALF_UP)
+
+df['unit_price'] = df['unit_price'].map(to_cents)
 
 print(df['unit_price'].head(3).tolist())
+print(df['unit_price'].dtype)
 ```
 
 ```
 [Decimal('18.00'), Decimal('19.00'), Decimal('10.00')]
+object
 ```
+
+`map` applies `to_cents` to every value in the column. The result is still
+an `object` column (Pandas has no built-in `Decimal` dtype), but every value
+is now a `Decimal` with exactly two decimal places: `18.0` becomes `18.00`,
+and a value such as `21.345` would become `21.35` with `ROUND_HALF_UP`.
+
+The shorter version with an anonymous function does the same thing:
+`df['unit_price'].map(lambda x: x.quantize(cent))`. Without the `rounding=`
+argument, `quantize` uses the default `ROUND_HALF_EVEN` from Step 4. In real
+code, pass the mode your invoice or accounting rule requires explicitly, as
+`to_cents` does above. `apply(to_cents)` also works, but `map` is the usual
+choice for changing every value of a Series one by one.
+
+> **Missing values:** if a column can contain `None` or `NaN`, handle it in
+> the function before calling `quantize`, for example by returning the
+> missing value unchanged when `pd.isna(value)` is true.
 
 ### A new column with a new price
 
 We add a column with the price increased by 13 % and rounded to cents:
 
 ```python
-from decimal import ROUND_HALF_UP
-
 df['new_price'] = (df['unit_price'] * Decimal('1.13')).map(
     lambda x: x.quantize(cent, rounding=ROUND_HALF_UP)
 )
@@ -667,7 +799,8 @@ columns are loaded as floats.
 - Do not mix `Decimal` and `float`. Python raises a `TypeError`.
 - Round to cents with `quantize(Decimal('0.01'), rounding=...)`.
 - The default rounding is `ROUND_HALF_EVEN` (banker's rounding). Invoices
-  often need `ROUND_HALF_UP`.
+  often need `ROUND_HALF_UP`; use `ROUND_CEILING` / `ROUND_FLOOR` for "always
+  up" / "always down" on the number line.
 - The default precision is 28 significant digits. Change it with
   `getcontext().prec` or temporarily with `localcontext()`.
 - For exact fractions such as 1/3, use `Fraction`.
