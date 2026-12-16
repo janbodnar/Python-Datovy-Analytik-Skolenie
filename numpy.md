@@ -64,6 +64,15 @@ Almost everywhere in data work, often without you noticing it:
   (a photo is just a big array of pixel numbers)
 - **Finance** — returns, moving averages, risk calculations
 
+> [!NOTE]
+> Today, NumPy is mostly used *indirectly*. As data analysts, we spend  
+> most of our time in higher-level libraries such as Pandas, Matplotlib  
+> or scikit-learn, and they do the NumPy work for us under the hood.  
+> We rarely build whole programs in pure NumPy. Still, NumPy keeps  
+> showing through: a Pandas column is an array, functions return arrays,  
+> and ideas like vectorization, `dtype`, `axis` and boolean masks work  
+> the same way everywhere.
+
 Learning NumPy basics therefore makes the rest of the data-analysis  
 toolbox much easier to understand.
 
