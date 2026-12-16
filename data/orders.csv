@@ -1,0 +1,41 @@
+order_id,date,customer_id,country,product,quantity,unit_price
+1001,2026-03-02,C014,Slovensko,Notebook,1,899.90
+1002,2026-03-02,C003,Česko,Myš,3,19.90
+1003,2026-03-03,C021,Slovensko,Monitor,2,249.00
+1004,4.3.2026,C008,Maďarsko,Klávesnica,1,45.50
+1005,2026-03-05,C014,Slovensko,Slúchadlá,1,79.90
+1006,2026-03-06,C017,Rakúsko,Tlačiareň,1,159.00
+1007,2026-03-06,C002,SR,Myš,2,19.90
+1008,2026-03-09,C011,Poľsko,Notebook,2,899.90
+1009,2026-03-10,C003,Česko,Monitor,1,249.00
+1010,2026-03-11,C019,Slovensko,notebok,1,"899,90 €"
+1011,2026-03-12,C006,Slovensko,Klávesnica,4,45.50
+1012,2026-03-12,C024,Maďarsko,Slúchadlá,2,79.90
+1013,2026-03-13,C009, Česko ,Notebook,1,899.90
+1014,2026-03-16,C017,Rakúsko,Myš,5,19.90
+1015,2026-03-16,C001,Slovensko,Tlačiareň,1,159.00
+1016,2026-03-17,C012,Poľsko,Monitor,2 ks,249.00
+1017,2026-03-18,C021,Slovensko,Slúchadlá,1,79.90
+1018,2026-03-18,C005,Česko,Klávesnica,2,45.50
+1019,2026/03/19,C023,Österreich,Monitor,1,249.00
+1020,2026-03-20,C014,Slovensko,Myš,1,19.90
+1021,2026-03-23,C010,Maďarsko,Notebook,1,899.90
+1022,2026-03-23,C002,Slovensko,Laptop,1,899.90
+1023,2026-03-24,C016,Česko,Slúchadlá,3,79.90
+1024,2026-03-25,C007,Poľsko,Myš,2,19.90
+1025,2026-03-25,C013,Rakúsko,Tlačiareň,1,EUR 159
+1026,2026-03-26,C006,Slovensko,Monitor,1,249.00
+1027,2026-03-27,C020,Česko,Notebook,1,899.90
+1028,28. marca 2026,C001,SlovenskĂˇ republika,Klávesnica,1,45.50
+1029,2026-03-30,C018,Maďarsko,Myš,4,19.90
+1030,2026-03-30,C011,Poľsko,Slúchadlá,1,79.90
+1031,2026-03-31,C024,Magyarország,Monitor,dva,249.00
+1032,2026-04-01,C003,Česko,Tlačiareň,1,159.00
+1033,2026-04-01,C022,Slovensko,Notebook,1,899.90
+1034,2026-04-02,C015,???,Myš,1,19.90
+1035,2026-04-03,C009,Česko,Klávesnica,1,45.50
+1036,2026-04-06,C017,Rakúsko,Slúchadlá,2,79.90
+1037,2026-04-07,C004,Slovensko,Monitor,1,
+1038,2026-04-08,C019,Slovensko,Myš,2,19.90
+1039,2026-04-08,C010,Maďarsko,Klávesnica,1,45.50
+1040,2026-04-09,C025,Polsko,mys,3,19.90

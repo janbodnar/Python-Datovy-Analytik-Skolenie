@@ -1,0 +1,1 @@
+Wrap text around 80 chars per line in paragraphs, trailed with 2 spaces.

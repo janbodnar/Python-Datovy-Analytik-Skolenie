@@ -649,10 +649,25 @@ projekte.
 ## Čistenie nekonzistentných údajov
 
 Ručne zadávané údaje bývajú nejednotné: tá istá krajina sa v tabuľke  
-objaví ako „SR“, „Slovensko“ aj „slovakia“. Kým ich nezjednotíme,  
-súčty podľa krajín sú nesprávne. Model nemusí čistiť každý riadok.  
-Stačí mu poslať zoznam **jedinečných** hodnôt, nechať ho vytvoriť  
-prevodnú tabuľku a tú potom v pandas použiť na celý stĺpec.  
+objaví ako „SR“, „Slovensko“ aj „slovakia“, dátum raz ako `2026-03-04`  
+a inokedy ako `4.3.2026`. Kým ich nezjednotíme, súčty a grafy sú  
+nesprávne. V skutočných tabuľkách je pritom väčšina riadkov v poriadku  
+a chyby sú iba v niektorých.  
+
+Ukážka načíta 40 objednávok zo súboru `data/orders.csv` (stĺpce  
+`order_id`, `date`, `customer_id`, `country`, `product`, `quantity`  
+a `unit_price`). Približne štvrtina riadkov obsahuje chyby: dátum  
+v inom tvare, skratku alebo cudzí názov krajiny, pokazenú diakritiku  
+po zlom prevode kódovania, preklep v názve produktu, počet kusov  
+zapísaný slovom alebo cenu s desatinnou čiarkou a symbolom eura.  
+
+Postup má päť krokov:  
+
+1. pandas odstráni medzery na začiatku a konci hodnôt,  
+2. pravidlá v pandas nájdu riadky, ktoré nemajú správny tvar,  
+3. iba tieto riadky pošleme modelu na opravu,  
+4. opravené riadky skontrolujeme rovnakými pravidlami,  
+5. platné riadky spojíme do čistej tabuľky a neopraviteľné odložíme.  
 
 ```python
 import os
@@ -674,37 +689,63 @@ client = OpenAI(
 )
 MODEL = "@cf/openai/gpt-oss-120b"
 
+# Posledná hodnota označuje údaj, ktorý model nevie spoľahlivo určiť.
 Country = Literal[
     "Slovensko", "Česko", "Maďarsko", "Rakúsko", "Poľsko", "neznáma"
 ]
-COUNTRIES = get_args(Country)
+Product = Literal[
+    "Notebook", "Monitor", "Klávesnica", "Myš", "Tlačiareň", "Slúchadlá",
+    "neznámy",
+]
+COUNTRIES = get_args(Country)[:-1]
+PRODUCTS = get_args(Product)[:-1]
 
 
-class CountryMatch(BaseModel):
-    original: str
+class FixedOrder(BaseModel):
+    order_id: int
+    date: str
     country: Country
+    product: Product
+    quantity: int
+    unit_price: float
 
 
-class CountryMapping(BaseModel):
-    mapping: list[CountryMatch]
+class FixedOrders(BaseModel):
+    orders: list[FixedOrder]
 
 
-orders = pd.DataFrame(
-    {
-        "country": [
-            "Slovensko", "SR", "slovakia", "Slovenská republika",
-            "CZ", "Česká republika", "Czechia", "Cesko",
-            "HU", "Maďarsko", "Rakusko", "Österreich",
-            "PL", "Polska", "???", "Slovensko",
-        ],
-        "amount": [
-            120, 80, 45, 60, 200, 35, 90, 15,
-            70, 30, 110, 55, 40, 65, 20, 100,
-        ],
-    }
-)
+def parse(df):
+    return pd.DataFrame(
+        {
+            "order_id": df["order_id"],
+            "date": pd.to_datetime(
+                df["date"], format="%Y-%m-%d", errors="coerce"
+            ),
+            "customer_id": df["customer_id"],
+            "country": df["country"].where(df["country"].isin(COUNTRIES)),
+            "product": df["product"].where(df["product"].isin(PRODUCTS)),
+            "quantity": pd.to_numeric(df["quantity"], errors="coerce"),
+            "unit_price": pd.to_numeric(df["unit_price"], errors="coerce"),
+        }
+    )
 
-unique_values = sorted(orders["country"].unique())
+
+def is_invalid(df):
+    return (
+        df.isna().any(axis=1)
+        | (df["quantity"] <= 0)
+        | (df["unit_price"] <= 0)
+    )
+
+
+orders = pd.read_csv("data/orders.csv", dtype=str)
+orders = orders.apply(lambda column: column.str.strip())
+orders["order_id"] = orders["order_id"].astype(int)
+
+parsed = parse(orders)
+invalid = is_invalid(parsed)
+dirty = orders[invalid]
+print(f"Objednávok: {len(orders)}, na opravu: {len(dirty)}")
 
 response = client.chat.completions.create(
     model=MODEL,
@@ -713,54 +754,123 @@ response = client.chat.completions.create(
         {
             "role": "system",
             "content": (
-                "Si nástroj na čistenie dát. Každej hodnote zo zoznamu "
-                "priraď štandardný názov krajiny z povolených hodnôt: "
-                f"{', '.join(COUNTRIES)}. Ak krajinu nevieš určiť, použi "
-                "„neznáma“. Pôvodnú hodnotu skopíruj presne, vrátane "
-                "veľkých písmen a diakritiky. Vráť JSON podľa schémy."
+                "Si nástroj na čistenie dát. Dostaneš objednávky vo formáte "
+                "JSON, ktoré neprešli kontrolou. Oprav každú z nich: date "
+                "prepíš na tvar RRRR-MM-DD, country na jednu z hodnôt "
+                f"{', '.join(COUNTRIES)}, product na jednu z hodnôt "
+                f"{', '.join(PRODUCTS)}, quantity na celé číslo a unit_price "
+                "na číslo v eurách. Správne hodnoty nemeň. Nič nevymýšľaj: "
+                "ak hodnotu nevieš spoľahlivo určiť, použi pri country "
+                "„neznáma“, pri product „neznámy“, pri date prázdny reťazec "
+                "a pri quantity a unit_price 0. Vráť JSON podľa schémy."
             ),
         },
-        {"role": "user", "content": "\n".join(unique_values)},
+        {
+            "role": "user",
+            "content": dirty.drop(columns="customer_id").to_json(
+                orient="records", force_ascii=False
+            ),
+        },
     ],
     response_format={
         "type": "json_schema",
         "json_schema": {
-            "name": "country_mapping",
-            "schema": CountryMapping.model_json_schema(),
+            "name": "fixed_orders",
+            "schema": FixedOrders.model_json_schema(),
         },
     },
-    max_tokens=1500,
+    max_tokens=3000,
 )
 
 content = response.choices[0].message.content
 if not content:
     raise RuntimeError("API nevrátil JSON odpoveď.")
 
-result = CountryMapping.model_validate_json(content)
-mapping = {item.original: item.country for item in result.mapping}
+result = FixedOrders.model_validate_json(content)
+fixed = pd.DataFrame([item.model_dump() for item in result.orders])
+if set(fixed["order_id"]) != set(dirty["order_id"]):
+    raise RuntimeError("Model vynechal alebo pridal niektoré objednávky.")
+fixed = fixed.merge(dirty[["order_id", "customer_id"]], on="order_id")
 
-missing = set(unique_values) - set(mapping)
-if missing:
-    raise RuntimeError(f"Model vynechal hodnoty: {missing}")
+fixed_parsed = parse(fixed)
+still_invalid = is_invalid(fixed_parsed)
 
-orders["country_clean"] = orders["country"].map(mapping)
+clean = pd.concat([parsed[~invalid], fixed_parsed[~still_invalid]])
+clean = clean.sort_values("order_id").reset_index(drop=True)
+clean["quantity"] = clean["quantity"].astype(int)
+clean["total"] = (clean["quantity"] * clean["unit_price"]).round(2)
 
-print("Prevodná tabuľka:")
-print(pd.Series(mapping).to_string())
-print()
-print("Tržby podľa krajín:")
-print(orders.groupby("country_clean")["amount"].sum().to_string())
+rejected_ids = fixed_parsed.loc[still_invalid, "order_id"]
+rejected = dirty[dirty["order_id"].isin(rejected_ids)]
+
+clean.to_csv("data/orders_clean.csv", index=False)
+rejected.to_csv("data/orders_rejected.csv", index=False)
+
+print("\nPôvodné chybné riadky:")
+print(dirty.to_string(index=False))
+print("\nOpravené riadky:")
+print(fixed_parsed[~still_invalid].to_string(index=False))
+print(f"\nČistých objednávok: {len(clean)}, vyradených: {len(rejected)}")
+print("\nTržby podľa krajín (€):")
+print(clean.groupby("country")["total"].sum().round(2).to_string())
+print("\nPredané kusy podľa produktov:")
+print(clean.groupby("product")["quantity"].sum().to_string())
 ```
 
-Model dostane iba 15 jedinečných hodnôt, hoci tabuľka môže mať tisíce  
-riadkov. Povolené názvy krajín určuje typ `Country`, takže model nemôže  
-vymyslieť nový zápis. Kontrola `missing` overí, že prevodná tabuľka  
-pokrýva všetky hodnoty, a metóda `map()` ju použije na celý stĺpec.  
-Prevodnú tabuľku si pred použitím vždy prezrite: je krátka, takže  
-chybu ľahko odhalíte, a môžete ju uložiť a použiť znova bez ďalšieho  
-volania API. Hodnoty ako „SR“ alebo „CZ“ by zvládol aj obyčajný slovník  
-v Pythone; model sa oplatí najmä pri preklepoch, cudzích jazykoch  
-a zápisoch, na ktoré by ste pri ručnom pravidle nemysleli.  
+Súbor načítame s `dtype=str`, takže pandas nechá všetky hodnoty ako  
+text a nič nezahodí ani neprevedie po svojom. Metóda `str.strip()`  
+potom odstráni medzery okolo hodnôt. Takúto mechanickú chybu opraví  
+pandas sám: objednávka 1013 s hodnotou „ Česko “ je po tomto kroku  
+v poriadku a model ju vôbec neuvidí.  
+
+Funkcia `parse()` prevedie stĺpce na správne typy: dátum na `datetime`  
+a počet kusov a cenu na čísla. Parameter `errors="coerce"` zmení  
+hodnotu v inom tvare na chýbajúcu (`NaT` alebo `NaN`) a metóda  
+`where()` urobí to isté s krajinou alebo produktom mimo povoleného  
+zoznamu. Funkcia `is_invalid()` potom označí riadky, v ktorých niečo  
+chýba alebo počet či cena nie sú kladné. Pravidlá sú presné a nič  
+nestoja; rozhodujú, ktoré riadky treba opraviť. Model rieši iba to,  
+čo sa jednoduchým pravidlom opraviť nedá.  
+
+Modelu pošleme iba 12 chybných riadkov zo 40 a bez stĺpca  
+`customer_id`, ktorý na opravu nepotrebuje. Pri skutočnej tabuľke  
+s tisíckami objednávok tak ušetríme veľa tokenov a do API odíde menej  
+údajov. Typy `Country` a `Product` určujú povolené hodnoty v JSON  
+schéme, takže model nemôže vymyslieť nový názov. Schéma však nezaručí,  
+že dátum je platný alebo že model niečo neuhádol. Preto opravené riadky  
+prejdú tými istými funkciami `parse()` a `is_invalid()` ako pôvodné  
+údaje.  
+
+Typické opravy vyzerajú takto:  
+
+| Objednávka | Stĺpec | Pôvodná hodnota | Opravená hodnota |
+|---|---|---|---|
+| 1004 | `date` | 4.3.2026 | 2026-03-04 |
+| 1007 | `country` | SR | Slovensko |
+| 1010 | `product` | notebok | Notebook |
+| 1010 | `unit_price` | 899,90 € | 899.9 |
+| 1016 | `quantity` | 2 ks | 2 |
+| 1028 | `country` | SlovenskĂˇ republika | Slovensko |
+| 1031 | `quantity` | dva | 2 |
+
+Objednávku 1034 s krajinou „???“ a objednávku 1037 bez ceny model  
+opraviť nevie. Vráti pri nich „neznáma“ alebo cenu 0, druhá kontrola  
+ich zachytí a skript ich v pôvodnom tvare uloží do súboru  
+`data/orders_rejected.csv`. Také riadky je lepšie dohľadať v zdroji ako  
+hádať.  
+
+Výsledok v súbore `data/orders_clean.csv` je úplne čistá tabuľka:  
+38 objednávok, dátumy v jednotnom tvare, krajiny a produkty iba  
+z povolených zoznamov, počty ako celé čísla, ceny ako desatinné čísla  
+a nový stĺpec `total` s cenou objednávky. Súčty podľa krajín  
+a produktov sú teraz správne.  
+
+Opravené riadky, ktoré skript vypíše, si pred ďalším použitím  
+prezrite. Niektoré opravy sú úsudok modelu, napríklad že „Laptop“  
+v objednávke 1022 je produkt „Notebook“. Hodnoty ako „SR“ alebo „CZ“  
+by zvládol aj obyčajný slovník v Pythone; model sa oplatí najmä pri  
+preklepoch, cudzích jazykoch, dátumoch zapísaných slovami a pokazenom  
+kódovaní, na ktoré by ste pri ručnom pravidle nemysleli.  
 
 ## Otázky na databázu v prirodzenom jazyku
 
