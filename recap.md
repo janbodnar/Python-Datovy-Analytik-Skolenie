@@ -269,3 +269,80 @@ print(f"\nCheapest price: {cheapest:.2f}")
 print(f"Most expensive price: {most_expensive:.2f}")
 ```
 
+
+
+## Riesenia
+
+### CSV
+
+```python
+import csv
+
+CSV_PATH = "books.csv"
+
+with open(CSV_PATH, newline="", encoding="utf-8") as f:
+    reader = csv.DictReader(f)
+    books = list(reader)
+
+    print(books)
+
+print("Number of books:", len(books))
+
+# Values from CSV are strings: convert numbers once.
+for book in books:
+    book["price"] = float(book["price"])
+    book["stock"] = int(book["stock"])
+
+# Example: all Python books
+python_books = [book for book in books if book['category'] == "Python"]
+print("\nPython books:", len(python_books))
+for book in python_books:
+    print(f"  {book['title']} - EUR {book['price']:.2f}")
+
+# TODO 1: books that cost less than 35 EUR (finish the condition)
+cheap_books = [book for book in books if book["price"] < 35]
+print("\nBooks under EUR 35:", len(cheap_books))
+for book in cheap_books:
+    print(f"  {book['title']} - EUR {book['price']:.2f}")
+
+# TODO 2: books that are out of stock (finish the condition)
+out_of_stock = [book for book in books if book['stock'] == 0]
+print("\nOut of stock:", len(out_of_stock))
+for book in out_of_stock:
+    print(" ", book["title"])
+
+# Example: total number of copies in stock
+total_copies = sum(book['stock'] for book in books)
+print("\nTotal copies in stock:", total_copies)
+
+prices = [book["price"] for book in books]
+
+# TODO 3: cheapest and most expensive price (use min / max)
+cheapest = min(prices)
+most_expensive = max(prices)
+print(f"\nCheapest price: {cheapest:.2f}")
+print(f"Most expensive price: {most_expensive:.2f}")
+
+# TODO 4: average price
+average_price = sum(prices) / len(prices)
+print(f"Average price: {average_price:.2f}")
+
+# Example: the book with the lowest price
+lowest_book = min(books, key=lambda book: book['price'])
+print(f"\nLowest-priced book: {lowest_book['title']} ({lowest_book['price']:.2f})")
+```
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
