@@ -443,6 +443,64 @@ Always use `IS NULL` and `IS NOT NULL`.
 
 ### Optional: regular expressions  
 
+Here's a cheat sheet of basic PostgreSQL regex patterns. Each one is shown as a query on the `name` column of your `countries` table. There's no PostgreSQL install on this machine, so I didn't run the queries against a database. I worked out the "Matches" column by testing each pattern against the 32 names in [countries.sql](countries.sql).
+
+## Match operators
+
+| Operator | Meaning |
+|---|---|
+| `~` | matches regex (case-sensitive) |
+| `~*` | matches regex (ignores case) |
+| `!~` | does not match (case-sensitive) |
+| `!~*` | does not match (ignores case) |
+
+## Patterns (`SELECT name FROM countries WHERE …`)
+
+| # | Condition | Concept | Matches |
+|---|---|---|---|
+| 1 | `name ~ '^S'` | `^` start of string | South Africa, South Korea, Spain, Slovakia |
+| 2 | `name ~ 'a$'` | `$` end of string | China, India, Kenya, Canada, … (13 rows) |
+| 3 | `name ~* '^[aeiou]'` | character class + `~*` ignores case | India, Italy, Egypt, Ethiopia, Argentina, … (9 rows) |
+| 4 | `name ~ ' '` | literal character (a space) | United States, United Kingdom, South Africa, South Korea, New Zealand |
+| 5 | `name !~* 'a'` | negated match | Mexico, Philippines, Egypt, Turkey, United Kingdom |
+| 6 | `name ~ '^.{4,5}$'` | `.` any character, `{m,n}` repeat count | China, India, Japan, Egypt, Italy, Kenya, Spain, Nauru |
+| 7 | `name ~ '^(United\|South\|New) '` | group `( )` + choice `\|` | the 5 two-word names |
+| 8 | `name ~ 'land$\|ia$'` | choice between endings | Poland, New Zealand, India, Russia, Australia, … (9 rows) |
+| 9 | `name ~ '(.)\1'` | back-reference (a doubled letter) | Russia, Philippines |
+| 10 | `name ~* 'a.*a.*a'` | `.*` any number of characters | Canada, Australia |
+| 11 | `name ~ '^[A-Z][a-z]+$'` | `+` one or more | all 27 one-word names |
+| 12 | `name ~ '\mK'` | `\m` start of a word (`\M` is end of a word) | Kenya, South Korea, United Kingdom |
+| 13 | `name ~ '[0-9]'` | digit class (same as `\d`) | *(none)*, useful for data checks |
+| 14 | `name ~ '[^a-zA-Z ]'` | `[^…]` any character not listed | *(none)*, all names are letters and spaces only |
+
+In the table, `\|` stands for a plain `|`. The backslash is only there because of Markdown, so type `'^(United|South|New) '` in SQL.
+
+## Regex functions
+
+| Function | Example | Result |
+|---|---|---|
+| `regexp_replace` | `regexp_replace('Slovakia', '[aeiou]', '', 'g')` | `Slvk` |
+| `regexp_replace` with groups | `regexp_replace('United States', '^(\w+) (\w+)$', '\2, \1')` | `States, United` |
+| `substring … from` | `substring('South Africa' from '^\w+')` | `South` |
+| `regexp_split_to_array` | `regexp_split_to_array('New Zealand', '\s+')` | `{New,Zealand}` |
+| `regexp_matches` | `regexp_matches('United Kingdom', '[A-Z]', 'g')` | `{U}`, `{K}` (one row each) |
+| `regexp_count` (PG 15+) | `regexp_count('Australia', '[aeiou]', 1, 'i')` | `5` |
+| `regexp_like` (PG 15+) | `regexp_like('Spain', '^s', 'i')` | `true` |
+
+Here's a query to use the functions on the whole table:
+
+```sql
+SELECT name,
+       regexp_replace(name, '[aeiou]', '', 'gi') AS no_vowels,
+       regexp_count(name, '[aeiou]', 1, 'i')     AS vowels
+FROM countries
+WHERE name ~ ' '
+ORDER BY name;
+```
+
+**Note:** PostgreSQL uses `\m` and `\M` for word boundaries, not `\b`. Inside a regex, `\b` means backspace. You can also use `\y` for "start or end of a word."
+
+
 For more complex patterns, PostgreSQL supports regular expressions with the `~`  
 operator. Here `ia$` means "ends with *ia*":  
 
