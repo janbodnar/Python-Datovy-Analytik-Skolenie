@@ -1,5 +1,41 @@
 # Priklady
 
+
+## Logging errors
+
+```python
+import sys
+import logging
+import psycopg
+
+logging.basicConfig(
+    filename='app.log',
+    level=logging.ERROR,
+    format='%(asctime)s %(levelname)s %(message)s',
+    encoding='utf-8',
+)
+
+cs = "host=localhost dbname=testdb user=postgres password=s$cret"
+
+try:
+    with psycopg.connect(cs) as con:
+
+        with con.cursor() as cur:
+
+            cur.execute('SELECT version()')
+            print(cur.fetchone()[0])
+
+except psycopg.OperationalError as e:
+    logging.error(f'Connection problem: {e}')
+    sys.exit(1)
+
+except psycopg.Error as e:
+    logging.error(f'Database error: {e}')
+    sys.exit(1)
+```
+
+
+
 ## SQLite
 
 ```python
