@@ -333,6 +333,52 @@ print(f"\nLowest-priced book: {lowest_book['title']} ({lowest_book['price']:.2f}
 ```
 
 
+## Words, dictionary
+
+```python
+import requests
+
+URL = "https://raw.githubusercontent.com/janbodnar/Python-Skolenie/refs/heads/master/data/unix-words.txt"
+
+response = requests.get(URL, timeout=10)
+response.raise_for_status()  # stop on HTTP errors such as 404 or 500
+
+content = response.text
+all_words = content.splitlines()
+
+print("Total words:", len(all_words))
+
+words_q = [word for word in all_words if word.startswith(("q", "Q"))]
+# TODO 1: words that start with x or X (finish the condition)
+words_x = [word for word in all_words if word.startswith('x') or word.startswith('X')]
+print("q words", len(words_q), words_q[50:80])
+print("x words", len(words_x), words_x[20:50])
+
+# TODO 2: words with at least 15 letters (finish the condition)
+long_words = [word for word in all_words if len(word) >= 15]
+print("\nWords with 15+ letters:", len(long_words))
+
+# Example: the longest word
+longest_word = max(all_words, key=len)
+# TODO 3: the shortest word (use min)
+shortest_word = min(all_words, key=len)
+print("Longest word:", longest_word, len(longest_word))
+print("Shortest word:", shortest_word, len(shortest_word))
+
+# TODO 4: sort the 15+ letter words alphabetically, ignoring case
+long_words_sorted = sorted(long_words, key=str.lower)
+print("\nFirst 10 long words (A-Z):", long_words_sorted[:10])
+
+# Example: words ending in "ing"
+ing_words = [word for word in all_words if word.lower().endswith("ing")]
+print("\nWords ending in -ing:", len(ing_words))
+
+# TODO 5: sort the -ing words by length, shortest first
+shortest_ing = sorted(ing_words, key=len)
+print("Shortest -ing words:", shortest_ing[:5])
+```
+
+
 
 
 
