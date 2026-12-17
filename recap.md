@@ -379,6 +379,52 @@ print("Shortest -ing words:", shortest_ing[:5])
 ```
 
 
+## SQLite
+
+```python
+import sqlite3
+
+DB_PATH = "library.db"
+
+conn = sqlite3.connect(DB_PATH)
+conn.row_factory = sqlite3.Row  # rows can now be read by column name
+
+# Read all rows, step by step
+cursor = conn.execute("SELECT title, author, category, price, stock FROM books")
+rows = cursor.fetchall()
+conn.close()
+
+print("Number of rows:", len(rows))
+print("First row title:", rows[0]["title"])
+
+# Example: all Python books
+python_books = [row for row in rows if row['category'] == "Python"]
+print("\nPython books:", len(python_books))
+for row in python_books:
+    print(f"  {row['title']} - EUR {row['price']:.2f}")
+
+# TODO 1: keep only rows with price < 35 (finish the condition)
+cheap_books = [row for row in rows if row['price'] < 35]
+print("\nBooks under EUR 35:", len(cheap_books))
+for row in cheap_books:
+    print(f"  {row['title']} - EUR {row['price']:.2f}")
+
+# TODO 2: keep only rows with stock == 0 (finish the condition)
+out_of_stock = [row for row in rows if row['stock'] == 0]
+print("\nOut of stock:", len(out_of_stock))
+for row in out_of_stock:
+    print(" ", row["title"])
+
+# Example: all prices in a list
+prices = [row["price"] for row in rows]
+
+# TODO 3: cheapest and most expensive price (use min / max)
+cheapest = min(prices)
+most_expensive = max(prices)
+print(f"\nCheapest price: {cheapest:.2f}")
+print(f"Most expensive price: {most_expensive:.2f}")
+```
+
 
 
 
