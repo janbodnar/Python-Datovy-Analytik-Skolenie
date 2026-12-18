@@ -1,6 +1,31 @@
 # Priklady
 
 
+## Countries
+
+```python
+import streamlit as st  
+
+st.title("Countries database explorer")  
+
+try:  
+    conn = st.connection("postgresql", type="sql")  
+    df = conn.query("SELECT * FROM countries", ttl="10m")  
+except Exception as exc:  
+    st.error(f"Could not read from the database: {exc}")  
+    st.stop()  
+
+brand = st.selectbox("Choose a country", ["All"] + sorted(df["name"].tolist()))  
+shown = df if brand == "All" else df[df["name"] == brand]  
+
+st.dataframe(shown, hide_index=True)  
+st.bar_chart(shown, x="name", y="population")
+```
+
+
+
+
+
 ## Pandas statistics
 
 ```python
