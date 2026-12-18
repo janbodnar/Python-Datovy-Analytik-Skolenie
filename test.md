@@ -6,7 +6,7 @@
 ```python
 import pandas as pd  
 
-df = pd.DataFrame('data/countries.csv')  
+df = pd.read_csv('data/countries.csv')
 
 mean_population = df['population'].mean()
 min_population = df['population'].min()
