@@ -1,6 +1,31 @@
 # Priklady
 
 
+## Pandas statistics
+
+```python
+import pandas as pd  
+
+df = pd.DataFrame('data/countries.csv')  
+
+mean_population = df['population'].mean()
+min_population = df['population'].min()
+max_population = df['population'].max()
+
+print(f'Population: {mean_population} {min_population} {max_population}')
+
+mean_area = df['area'].mean()
+min_area = df['area'].min()
+max_area = df['area'].max()
+
+print(f'Area: {mean_area} {min_area} {max_area}')
+```
+
+
+
+
+
+
 ## Logging errors
 
 ```python
