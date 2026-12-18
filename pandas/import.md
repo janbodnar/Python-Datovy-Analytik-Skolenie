@@ -209,11 +209,20 @@ print(result)
 
 ## PostgreSQL to DataFrame  
 
-PostgreSQL is a database server. The examples below need a running PostgreSQL  
-server and the packages `sqlalchemy` and `psycopg2-binary`:  
-`pip install sqlalchemy psycopg2-binary`.  
+PostgreSQL is a database server. The examples below need a running PostgreSQL server  
+and the `sqlalchemy` and `psycopg` packages:
 
-Replace the connection details with your own. Never commit real passwords to  
+```
+pip install sqlalchemy "psycopg[binary]"
+```
+
+- **Package name:** psycopg 3 is installed as `psycopg`, not `psycopg3`. The `[binary]` extra installs   
+  the precompiled build, so it does the same job `psycopg2-binary` did. Keep the quotes around it, because  
+  some shells (zsh, for example) treat the square brackets as special characters.  
+- **Connection URLs:** if your examples include them, change them too. In SQLAlchemy, `postgresql://...`  
+  still uses psycopg2 by default, so psycopg 3 needs `postgresql+psycopg://user:password@localhost/dbname`.  
+
+Replace the connection details with your own. Never commit real passwords to   
 version control.  
 
 ```python  
