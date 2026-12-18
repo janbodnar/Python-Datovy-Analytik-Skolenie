@@ -221,7 +221,7 @@ from sqlalchemy import create_engine
 import pandas as pd  
 
 # Replace CHANGE_ME with your password and adjust host/database  
-connection_string = 'postgresql+psycopg2://postgres:CHANGE_ME@localhost/testdb'  
+connection_string = 'postgresql+psycopg://postgres:CHANGE_ME@localhost/testdb'  
 engine = create_engine(connection_string)  
 
 query = 'SELECT * FROM users'  
@@ -229,7 +229,7 @@ query = 'SELECT * FROM users'
 with engine.connect() as connection:  
     df = pd.read_sql_query(query, connection)  
 
-print(df.head())  
+print(df.head())
 ```  
 
 A safer way for real projects is to keep the connection string in a `.env` file  
