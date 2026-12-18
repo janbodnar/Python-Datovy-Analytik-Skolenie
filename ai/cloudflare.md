@@ -401,51 +401,51 @@ client = OpenAI(
 )
 MODEL = "@cf/openai/gpt-oss-120b"
 
-with open("data/movie_reviews.csv", newline="", encoding="utf-8") as file:
-    review = next(csv.DictReader(file))["review"]
-
-response = client.chat.completions.create(
-    model=MODEL,
-    messages=[
-        {
-            "role": "system",
-            "content": (
-                "Vyhodnoť náladu recenzie a vráť iba JSON. Použi formát "
-                '{"sentiment": "pozitívna|neutrálna|negatívna", "score": 0.0}'
-            ),
-        },
-        {"role": "user", "content": review},
-    ],
-    response_format={
-        "type": "json_schema",
-        "json_schema": {
-            "name": "sentiment",
-            "schema": {
-                "type": "object",
-                "properties": {
-                    "sentiment": {
-                        "type": "string",
-                        "enum": ["pozitívna", "neutrálna", "negatívna"],
-                    },
-                    "score": {"type": "number"},
+SYSTEM_PROMPT = (
+    "Vyhodnoť náladu recenzie a vráť iba JSON. Použi formát "
+    '{"sentiment": "pozitívna|neutrálna|negatívna", "score": 0.0}'
+)
+RESPONSE_FORMAT = {
+    "type": "json_schema",
+    "json_schema": {
+        "name": "sentiment",
+        "schema": {
+            "type": "object",
+            "properties": {
+                "sentiment": {
+                    "type": "string",
+                    "enum": ["pozitívna", "neutrálna", "negatívna"],
                 },
-                "required": ["sentiment", "score"],
-                "additionalProperties": False,
+                "score": {"type": "number"},
             },
+            "required": ["sentiment", "score"],
+            "additionalProperties": False,
         },
     },
-    reasoning_effort="low",
-    max_tokens=800,
-)
+}
 
-content = response.choices[0].message.content
-if not content:
-    raise RuntimeError("API nevrátil JSON odpoveď.")
+with open("data/movie_reviews.csv", newline="", encoding="utf-8") as file:
+    rows = list(csv.DictReader(file))
 
-print(content)
+for row in rows:
+    response = client.chat.completions.create(
+        model=MODEL,
+        messages=[
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "user", "content": row["review"]},
+        ],
+        response_format=RESPONSE_FORMAT,
+        reasoning_effort="low",
+        max_tokens=800,
+    )
 
-result = json.loads(content)
-print(result["sentiment"], result["score"])
+    content = response.choices[0].message.content
+    if not content:
+        print(row["id"], "API nevrátil JSON odpoveď.")
+        continue
+
+    result = json.loads(content)
+    print(row["id"], result["sentiment"], result["score"])
 ```
 
 JSON režim podporujú vybrané modely (napríklad `gpt-oss-120b`  
