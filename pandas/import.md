@@ -221,10 +221,10 @@ from sqlalchemy import create_engine
 import pandas as pd  
 
 # Replace CHANGE_ME with your password and adjust host/database  
-connection_string = 'postgresql+psycopg://postgres:CHANGE_ME@localhost/testdb'  
+connection_string = 'postgresql+psycopg://postgres:admin@localhost/testdb'  
 engine = create_engine(connection_string)  
 
-query = 'SELECT * FROM users'  
+query = 'SELECT * FROM countries'  
 
 with engine.connect() as connection:  
     df = pd.read_sql_query(query, connection)  
@@ -238,7 +238,7 @@ A safer way for real projects is to keep the connection string in a `.env` file
 The `.env` file:  
 
 ```text  
-DATABASE_URL=postgresql+psycopg2://postgres:your_password@localhost/testdb  
+DATABASE_URL = 'postgresql+psycopg://postgres:admin@localhost/testdb'
 ```  
 
 The Python code:  
@@ -251,12 +251,12 @@ import pandas as pd
 connection_string = config('DATABASE_URL')  
 engine = create_engine(connection_string)  
 
-query = 'SELECT * FROM users'  
+query = 'SELECT * FROM countries'  
 
 with engine.connect() as connection:  
     df = pd.read_sql_query(query, connection)  
 
-print(df.head(15).to_string(index=False))  
+print(df.head(15).to_string(index=False)) 
 ```  
 
 These PostgreSQL examples cannot run without a configured database. They show  
